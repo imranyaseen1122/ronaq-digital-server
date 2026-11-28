@@ -1,0 +1,26 @@
+# Ronaq Digital - Render service (free plan).
+# Deploy from this directory. Shares the SAME Supabase database as Ronaq Deals
+# (one project, "ronaq-stores"), so the admin login is the same for both.
+# The admin login is created on first startup from ADMIN_EMAIL + ADMIN_PASSWORD.
+# Secrets are set by hand in the Render dashboard (Environment tab) - they are
+# NEVER written in this file. The admin email must never appear in any file.
+services:
+  - type: web
+    name: ronaq-digital
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: STORE_WHATSAPP
+        value: +923372856143
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

@@ -1,0 +1,318 @@
+// Ronaq Digital - admin panel logic (login, 2FA, services, settings).
+(function () {
+  'use strict';
+
+  function $(id) { return document.getElementById(id); }
+
+  function show(el) { if (el) el.classList.remove('hidden'); }
+  function hide(el) { if (el) el.classList.add('hidden'); }
+
+  function showError(el, message) {
+    if (!el) return;
+    el.textContent = message;
+    el.classList.remove('hidden');
+  }
+  function hideError(el) {
+    if (!el) return;
+    el.classList.add('hidden');
+    el.textContent = '';
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function handleResponse(res) {
+    return res.json().then(function (data) {
+      if (!res.ok) throw new Error(data.error || 'Request failed.');
+      return data;
+    });
+  }
+
+  var categories = [];
+
+  // ---- Initial state ----
+  fetch('/api/admin/status')
+    .then(handleResponse)
+    .then(function (data) {
+      if (data.logged_in) {
+        showDashboard();
+        return;
+      }
+      if (!data.has_admin) {
+        show($('setupCard'));
+      } else {
+        show($('loginCard'));
+      }
+    })
+    .catch(function (err) {
+      showError($('fatalError'), err.message);
+    });
+
+  // ---- Create the first admin (only when no admin exists) ----
+  $('setupForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    hideError($('setupError'));
+    fetch('/api/admin/setup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: $('setupUser').value, password: $('setupPass').value }),
+    })
+      .then(handleResponse)
+      .then(function () {
+        hide($('setupCard'));
+        startTotpSetup();
+      })
+      .catch(function (err) { showError($('setupError'), err.message); });
+  });
+
+  // ---- Login ----
+  $('loginForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    hideError($('loginError'));
+    fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: $('loginUser').value, password: $('loginPass').value }),
+    })
+      .then(handleResponse)
+      .then(function (data) {
+        if (data.need_totp) {
+          hide($('loginCard'));
+          show($('totpCard'));
+          $('totpCode').focus();
+          return;
+        }
+        hide($('loginCard'));
+        if (data.totp_setup_required) startTotpSetup();
+        else showDashboard();
+      })
+      .catch(function (err) { showError($('loginError'), err.message); });
+  });
+
+  // ---- TOTP verification (login with 2FA on) ----
+  $('totpForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    hideError($('totpError'));
+    fetch('/api/admin/totp-verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: $('totpCode').value }),
+    })
+      .then(handleResponse)
+      .then(function () {
+        hide($('totpCard'));
+        showDashboard();
+      })
+      .catch(function (err) { showError($('totpError'), err.message); });
+  });
+
+  // ---- TOTP setup (first login, or right after creating the admin) ----
+  function startTotpSetup() {
+    fetch('/api/admin/totp-setup')
+      .then(handleResponse)
+      .then(function (data) {
+        $('totpQr').src = data.qr;
+        $('totpKey').textContent = data.manual_key;
+        show($('totpSetupCard'));
+      })
+      .catch(function (err) { showError($('fatalError'), err.message); });
+  }
+
+  $('totpEnableForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    hideError($('totpSetupError'));
+    fetch('/api/admin/totp-enable', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: $('totpEnableCode').value }),
+    })
+      .then(handleResponse)
+      .then(function () {
+        hide($('totpSetupCard'));
+        showDashboard();
+      })
+      .catch(function (err) { showError($('totpSetupError'), err.message); });
+  });
+
+  // Skipping 2FA is allowed for now; the login already worked and the session
+  // is valid. The panel will offer the QR setup again on the next login.
+  $('totpSkipBtn').addEventListener('click', function () {
+    hide($('totpSetupCard'));
+    showDashboard();
+  });
+
+  // ---- Tabs ----
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+      tab.classList.add('active');
+      ['services', 'settings'].forEach(function (name) {
+        var pane = $('tab-' + name);
+        if (pane) pane.classList.toggle('hidden', name !== tab.dataset.tab);
+      });
+    });
+  });
+
+  // ---- Dashboard ----
+  function showDashboard() {
+    show($('dashboard'));
+    show($('logoutLink'));
+    loadServices();
+    loadSettings();
+  }
+
+  // ---- Services ----
+  function loadServices() {
+    fetch('/api/admin/services')
+      .then(handleResponse)
+      .then(function (data) {
+        categories = data.categories || [];
+        renderServices(data.services || []);
+        var select = $('sfCategory');
+        select.innerHTML = categories.map(function (c) {
+          return '<option value="' + escapeHtml(c.slug) + '">' + escapeHtml(c.label) + '</option>';
+        }).join('');
+      })
+      .catch(function (err) { showError($('fatalError'), err.message); });
+  }
+
+  function categoryLabel(slug) {
+    var found = categories.filter(function (c) { return c.slug === slug; })[0];
+    return found ? found.label : slug;
+  }
+
+  function renderServices(services) {
+    var body = $('servicesBody');
+    body.innerHTML = services.map(function (s) {
+      return '<tr>' +
+        '<td>' + escapeHtml(s.name) + '</td>' +
+        '<td>' + escapeHtml(categoryLabel(s.category)) + '</td>' +
+        '<td>' + (s.whatsapp_enabled ? 'Yes' : 'No') + '</td>' +
+        '<td>' + (s.active ? 'Yes' : 'No') + '</td>' +
+        '<td>' +
+          '<button class="btn btn-ghost btn-small" data-edit="' + s.id + '">Edit</button> ' +
+          '<button class="btn btn-ghost btn-small" data-del="' + s.id + '" data-name="' + escapeHtml(s.name) + '">Delete</button>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+    body.querySelectorAll('[data-edit]').forEach(function (btn) {
+      btn.addEventListener('click', function () { editService(parseInt(btn.dataset.edit, 10)); });
+    });
+    body.querySelectorAll('[data-del]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!confirm('Delete this service?\n\n' + btn.dataset.name)) return;
+        fetch('/api/admin/services/' + btn.dataset.del, { method: 'DELETE' })
+          .then(handleResponse)
+          .then(loadServices)
+          .catch(function (err) { showError($('fatalError'), err.message); });
+      });
+    });
+  }
+
+  function editService(id) {
+    fetch('/api/admin/services')
+      .then(handleResponse)
+      .then(function (data) {
+        var s = (data.services || []).filter(function (x) { return x.id === id; })[0];
+        if (!s) return;
+        openServiceForm('Edit Service', s);
+      })
+      .catch(function (err) { showError($('fatalError'), err.message); });
+  }
+
+  function openServiceForm(title, s) {
+    $('serviceFormTitle').textContent = title;
+    $('sfId').value = s ? s.id : '';
+    $('sfName').value = s ? s.name : '';
+    $('sfUrdu').value = s ? (s.urdu || '') : '';
+    $('sfCategory').value = s ? s.category : (categories[0] ? categories[0].slug : '');
+    $('sfIcon').value = s ? (s.icon || '') : '';
+    $('sfIncludes').value = s && Array.isArray(s.includes) ? s.includes.join('\n') : '';
+    $('sfBest').value = s ? (s.best || '') : '';
+    document.querySelector('input[name="sfWa"][value="' + (s && s.whatsapp_enabled === false ? 'no' : 'yes') + '"]').checked = true;
+    $('sfActive').checked = s ? s.active !== false : true;
+    hideError($('serviceFormError'));
+    show($('serviceFormWrap'));
+    $('sfName').focus();
+  }
+
+  $('addServiceBtn').addEventListener('click', function () { openServiceForm('Add Service', null); });
+  $('serviceFormCancel').addEventListener('click', function () {
+    hide($('serviceFormWrap'));
+    $('serviceForm').reset();
+  });
+
+  $('serviceForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    hideError($('serviceFormError'));
+    var id = $('sfId').value;
+    var waYes = document.querySelector('input[name="sfWa"]:checked');
+    var payload = {
+      name: $('sfName').value,
+      urdu: $('sfUrdu').value,
+      category: $('sfCategory').value,
+      icon: $('sfIcon').value,
+      includes: $('sfIncludes').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean),
+      best: $('sfBest').value,
+      whatsapp_enabled: waYes ? waYes.value === 'yes' : true,
+      active: $('sfActive').checked,
+    };
+    fetch('/api/admin/services' + (id ? '/' + id : ''), {
+      method: id ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+      .then(handleResponse)
+      .then(function () {
+        hide($('serviceFormWrap'));
+        $('serviceForm').reset();
+        loadServices();
+      })
+      .catch(function (err) { showError($('serviceFormError'), err.message); });
+  });
+
+  // ---- Settings ----
+  function loadSettings() {
+    fetch('/api/admin/settings')
+      .then(handleResponse)
+      .then(function (data) {
+        $('setJazz').value = data.settings.jazzcash_instructions || '';
+        $('setEasy').value = data.settings.easypaisa_instructions || '';
+      })
+      .catch(function (err) { showError($('fatalError'), err.message); });
+  }
+
+  $('settingsForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    hideError($('settingsError'));
+    hide($('settingsOk'));
+    fetch('/api/admin/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        settings: {
+          jazzcash_instructions: $('setJazz').value,
+          easypaisa_instructions: $('setEasy').value,
+        },
+      }),
+    })
+      .then(handleResponse)
+      .then(function () {
+        var ok = $('settingsOk');
+        ok.textContent = 'Settings saved.';
+        ok.classList.remove('hidden');
+      })
+      .catch(function (err) { showError($('settingsError'), err.message); });
+  });
+
+  // ---- Log out ----
+  $('logoutLink').addEventListener('click', function (e) {
+    e.preventDefault();
+    fetch('/api/admin/logout', { method: 'POST' })
+      .then(function () { window.location.reload(); })
+      .catch(function () { window.location.reload(); });
+  });
+})();
