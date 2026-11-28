@@ -50,7 +50,9 @@ the same email + password logs into both stores' admin panels.
 2. `npm install`
 3. Set environment variables (see `../DEPLOY-README.md`): `DATABASE_URL`,
    `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
-4. `npm run seed` (inserts the 14 services if the table is empty).
+4. `npm run seed` (inserts the 14 services if the table is empty) — or, on
+   Vercel (no shell), log in to `/admin` → **Settings** tab → **Seed data**
+   button after creating the admin account with the setup form.
 5. `npm start` — the server creates the admin account from the env vars on
    first startup (only when no admin exists yet), then listens on `$PORT`.
 

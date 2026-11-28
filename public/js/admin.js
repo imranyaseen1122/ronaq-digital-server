@@ -308,6 +308,25 @@
       .catch(function (err) { showError($('settingsError'), err.message); });
   });
 
+  // ---- Seed data (fills a fresh database from the admin panel) ----
+  $('seedBtn').addEventListener('click', function () {
+    if (!confirm('Load the 14 services into the database? Existing services are updated, never duplicated.')) return;
+    var btn = $('seedBtn');
+    btn.disabled = true;
+    hideError($('seedError'));
+    hide($('seedOk'));
+    fetch('/api/admin/seed', { method: 'POST' })
+      .then(handleResponse)
+      .then(function (data) {
+        var ok = $('seedOk');
+        ok.textContent = 'Done. Services in database: ' + data.services + '.';
+        ok.classList.remove('hidden');
+        loadServices();
+      })
+      .catch(function (err) { showError($('seedError'), err.message); })
+      .finally(function () { btn.disabled = false; });
+  });
+
   // ---- Log out ----
   $('logoutLink').addEventListener('click', function (e) {
     e.preventDefault();
