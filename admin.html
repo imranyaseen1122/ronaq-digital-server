@@ -113,6 +113,14 @@
           <select id="sfCategory"></select>
           <label for="sfIcon">Icon (one emoji, e.g. 🎬)</label>
           <input id="sfIcon" maxlength="10" placeholder="🎬">
+          <label for="sfImage">Image (optional)</label>
+          <input id="sfImage" placeholder="/images/... or paste an image link">
+          <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+            <button class="btn btn-ghost" type="button" id="sfImageBtn">📷 Add image</button>
+            <span style="font-size:13px;color:#666">Gallery se photo chuno</span>
+          </div>
+          <input type="file" id="sfImageFile" accept="image/*" class="hidden">
+          <img id="sfImagePreview" class="hidden" alt="Service photo preview" style="max-width:140px;max-height:140px;object-fit:cover;border-radius:8px;margin-top:8px;border:1px solid #ddd">
           <label for="sfIncludes">What's included (one per line)</label>
           <textarea id="sfIncludes" placeholder="Fast cuts &amp; smooth transitions&#10;Urdu / English captions"></textarea>
           <label for="sfBest">Best for</label>

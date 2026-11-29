@@ -223,6 +223,51 @@
       .catch(function (err) { showError($('fatalError'), err.message); });
   }
 
+  // "Add image" button: pick a photo from the phone/gallery, shrink it in the
+  // browser (max 900px, JPEG) and store it with the service. Vercel has no
+  // persistent disk, so the photo travels as a data URL in the image field.
+  function bindImagePicker(btnId, fileId, inputId, previewId) {
+    var btn = $(btnId);
+    var file = $(fileId);
+    var input = $(inputId);
+    var preview = $(previewId);
+    if (!btn || !file || !input) return;
+    btn.addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      if (!/^image\//.test(f.type)) { alert('Please choose an image file.'); return; }
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        var img = new Image();
+        img.onload = function () {
+          var max = 900, w = img.width, h = img.height;
+          if (w > max || h > max) { var s = Math.min(max / w, max / h); w = Math.round(w * s); h = Math.round(h * s); }
+          var c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          var dataUrl = c.toDataURL('image/jpeg', 0.8);
+          input.value = dataUrl;
+          if (preview) { preview.src = dataUrl; show(preview); }
+        };
+        img.onerror = function () { alert('Could not read that image. Try another photo.'); };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(f);
+    });
+  }
+
+  function showImagePreview(inputId, previewId) {
+    var input = $(inputId);
+    var preview = $(previewId);
+    if (!input || !preview) return;
+    var v = (input.value || '').trim();
+    if (v) { preview.src = v; show(preview); }
+    else { preview.removeAttribute('src'); hide(preview); }
+  }
+
+  bindImagePicker('sfImageBtn', 'sfImageFile', 'sfImage', 'sfImagePreview');
+
   function openServiceForm(title, s) {
     $('serviceFormTitle').textContent = title;
     $('sfId').value = s ? s.id : '';
@@ -230,6 +275,8 @@
     $('sfUrdu').value = s ? (s.urdu || '') : '';
     $('sfCategory').value = s ? s.category : (categories[0] ? categories[0].slug : '');
     $('sfIcon').value = s ? (s.icon || '') : '';
+    $('sfImage').value = s ? (s.image || '') : '';
+    showImagePreview('sfImage', 'sfImagePreview');
     $('sfIncludes').value = s && Array.isArray(s.includes) ? s.includes.join('\n') : '';
     $('sfBest').value = s ? (s.best || '') : '';
     document.querySelector('input[name="sfWa"][value="' + (s && s.whatsapp_enabled === false ? 'no' : 'yes') + '"]').checked = true;
@@ -255,6 +302,7 @@
       urdu: $('sfUrdu').value,
       category: $('sfCategory').value,
       icon: $('sfIcon').value,
+      image: $('sfImage').value,
       includes: $('sfIncludes').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean),
       best: $('sfBest').value,
       whatsapp_enabled: waYes ? waYes.value === 'yes' : true,

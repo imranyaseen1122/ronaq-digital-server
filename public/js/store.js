@@ -123,6 +123,7 @@
         return '<li>' + escapeHtml(it) + '</li>';
       }).join('');
       card.innerHTML =
+        (s.image ? '<img class="svc-img" src="' + escapeHtml(s.image) + '" alt="' + escapeHtml(s.name) + '">' : '') +
         '<div class="svc-icon">' + escapeHtml(s.icon || '✦') + '</div>' +
         '<div class="svc-cat">' + escapeHtml(categoryLabel(s.category)) + '</div>' +
         '<div class="svc-name">' + escapeHtml(s.name) + '</div>' +

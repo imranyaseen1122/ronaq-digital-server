@@ -57,8 +57,8 @@ async function query(text, params) {
 // Middleware
 // ---------------------------------------------------------------------------
 
-app.use(express.json({ limit: '256kb' }));
-app.use(express.urlencoded({ extended: false, limit: '256kb' }));
+app.use(express.json({ limit: '512kb' }));
+app.use(express.urlencoded({ extended: false, limit: '512kb' }));
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -169,6 +169,7 @@ function publicService(row) {
     urdu: row.urdu,
     category: row.category,
     icon: row.icon,
+    image: row.image || '',
     includes: Array.isArray(row.includes) ? row.includes : [],
     best: row.best,
     // The public store only shows a WhatsApp order button for this service
@@ -225,7 +226,7 @@ app.get('/api/services', async (req, res) => {
       clauses.push('(LOWER(name) LIKE $' + params.length + ' OR LOWER(urdu) LIKE $' + params.length + ')');
     }
     const result = await query(
-      'SELECT id, name, urdu, category, icon, includes, best, whatsapp_enabled FROM services WHERE ' +
+      'SELECT id, name, urdu, category, icon, image, includes, best, whatsapp_enabled FROM services WHERE ' +
         clauses.join(' AND ') + ' ORDER BY id ASC',
       params
     );
@@ -240,7 +241,7 @@ app.get('/api/services/:id', async (req, res) => {
     const id = parseInt(req.params.id, 10);
     if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid service.' });
     const result = await query(
-      'SELECT id, name, urdu, category, icon, includes, best, whatsapp_enabled FROM services WHERE id = $1 AND active = TRUE',
+      'SELECT id, name, urdu, category, icon, image, includes, best, whatsapp_enabled FROM services WHERE id = $1 AND active = TRUE',
       [id]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'Service not found.' });
@@ -465,7 +466,7 @@ app.post('/api/admin/seed', requireAdmin, async (req, res) => {
 app.get('/api/admin/services', requireAdmin, async (req, res) => {
   try {
     const result = await query(
-      'SELECT id, name, urdu, category, icon, includes, best, whatsapp_enabled, active, created_at FROM services ORDER BY id ASC',
+      'SELECT id, name, urdu, category, icon, image, includes, best, whatsapp_enabled, active, created_at FROM services ORDER BY id ASC',
       []
     );
     res.json({ services: result.rows, categories: SERVICE_CATEGORIES });
@@ -488,13 +489,14 @@ function validateServiceInput(body) {
     .slice(0, 10)
     .map((item) => item.slice(0, 120));
   const best = String(body.best || '').trim().slice(0, 200);
+  const image = String(body.image || '').trim().slice(0, 400000);
   const active = body.active !== false && body.active !== 'false';
   // WhatsApp button toggle from the admin form: Yes (default) = the service
   // shows a WhatsApp order button on the public store; No = it does not.
   const whatsappEnabled = body.whatsapp_enabled !== false && body.whatsapp_enabled !== 'false' && body.whatsapp_enabled !== 'no';
   if (!name) return { error: 'Service name is required.' };
   if (!SERVICE_CATEGORY_SLUGS.includes(category)) return { error: 'Please choose a valid category.' };
-  return { name, urdu, category, icon, includes, best, active, whatsapp_enabled: whatsappEnabled };
+  return { name, urdu, category, icon, image, includes, best, active, whatsapp_enabled: whatsappEnabled };
 }
 
 app.post('/api/admin/services', requireAdmin, async (req, res) => {
@@ -502,8 +504,8 @@ app.post('/api/admin/services', requireAdmin, async (req, res) => {
     const input = validateServiceInput(req.body);
     if (input.error) return res.status(400).json({ error: input.error });
     const result = await query(
-      'INSERT INTO services (name, urdu, category, icon, includes, best, whatsapp_enabled, active) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id',
-      [input.name, input.urdu, input.category, input.icon, input.includes, input.best, input.whatsapp_enabled, input.active]
+      'INSERT INTO services (name, urdu, category, icon, image, includes, best, whatsapp_enabled, active) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id',
+      [input.name, input.urdu, input.category, input.icon, input.image, input.includes, input.best, input.whatsapp_enabled, input.active]
     );
     res.json({ ok: true, id: result.rows[0].id });
   } catch (err) {
@@ -518,8 +520,8 @@ app.put('/api/admin/services/:id', requireAdmin, async (req, res) => {
     const input = validateServiceInput(req.body);
     if (input.error) return res.status(400).json({ error: input.error });
     const result = await query(
-      'UPDATE services SET name = $2, urdu = $3, category = $4, icon = $5, includes = $6, best = $7, whatsapp_enabled = $8, active = $9, updated_at = NOW() WHERE id = $1',
-      [id, input.name, input.urdu, input.category, input.icon, input.includes, input.best, input.whatsapp_enabled, input.active]
+      'UPDATE services SET name = $2, urdu = $3, category = $4, icon = $5, image = $6, includes = $7, best = $8, whatsapp_enabled = $9, active = $10, updated_at = NOW() WHERE id = $1',
+      [id, input.name, input.urdu, input.category, input.icon, input.image, input.includes, input.best, input.whatsapp_enabled, input.active]
     );
     if (result.rowCount === 0) return res.status(404).json({ error: 'Service not found.' });
     res.json({ ok: true });
