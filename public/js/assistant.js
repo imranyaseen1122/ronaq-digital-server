@@ -166,9 +166,9 @@
       '.ra-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-top:1px solid #e5e7eb;background:#fff}',
       '.ra-chips button{border:1px solid var(--gold,#d4af37);background:#fff;color:var(--navy,#0a1f44);border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer}',
       '.ra-input{display:flex;gap:6px;padding:8px;border-top:1px solid #e5e7eb;background:#fff}',
-      '.ra-input input{flex:1;border:1px solid #d1d5db;border-radius:999px;padding:8px 12px;font-size:14px;outline:none}',
+      '.ra-input input{flex:1;border:1px solid #d1d5db;border-radius:999px;padding:8px 12px;font-size:16px;outline:none}',
       '.ra-input button{border:none;background:var(--gold,#d4af37);color:var(--navy,#0a1f44);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer}',
-      '@media (max-width: 768px){.ra-btn{bottom:144px}.ra-panel{bottom:212px}}'
+      '@media (max-width: 768px){.ra-btn{bottom:144px}.ra-panel{left:0;right:0;bottom:0;width:auto;height:min(70vh,520px);height:min(70dvh,520px);border-radius:14px 14px 0 0}}'
     ].join('\n');
     var style = document.createElement('style');
     style.textContent = css;
