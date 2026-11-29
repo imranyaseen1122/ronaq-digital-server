@@ -321,11 +321,28 @@
       });
     }
 
+    // When the phone keyboard opens, keep the chat above it. Chrome (with
+    // interactive-widget=resizes-content in the page meta) shrinks the
+    // viewport so the docked panel stays put; other browsers only shrink
+    // the visual viewport, so lift the panel by the keyboard height here.
+    function fitPanel() {
+      if (!panel.classList.contains('open')) return;
+      if (!window.visualViewport) return;
+      var vv = window.visualViewport;
+      var kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      panel.style.bottom = kb > 0 ? kb + 'px' : '';
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', fitPanel);
+      window.visualViewport.addEventListener('scroll', fitPanel);
+    }
+
     btn.addEventListener('click', function () {
       var open = panel.classList.toggle('open');
-      if (open) { greet(); input.focus(); }
+      if (open) { greet(); input.focus(); fitPanel(); }
+      else { panel.style.bottom = ''; }
     });
-    closeBtn.addEventListener('click', function () { panel.classList.remove('open'); });
+    closeBtn.addEventListener('click', function () { panel.classList.remove('open'); panel.style.bottom = ''; });
     sendBtn.addEventListener('click', function () { send(input.value); });
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') send(input.value); });
   }
