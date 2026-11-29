@@ -67,6 +67,14 @@ app.use((req, res, next) => {
   next();
 });
 
+// Public catalogue responses are the same for every visitor, so the edge may
+// cache them briefly (60s, stale served while revalidating). New services
+// then appear publicly within a minute of saving. Admin, checkout and
+// per-order endpoints must never use this.
+function setPublicCache(res) {
+  res.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
+}
+
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 if (!process.env.SESSION_SECRET) {
   console.warn('WARNING: SESSION_SECRET is not set. Admin sessions will not survive a restart.');
@@ -212,6 +220,7 @@ app.get('/admin', (req, res) => {
 // ---------------------------------------------------------------------------
 
 app.get('/api/services', async (req, res) => {
+  setPublicCache(res);
   try {
     const category = String(req.query.category || '').trim();
     const search = String(req.query.q || '').trim();
@@ -237,6 +246,7 @@ app.get('/api/services', async (req, res) => {
 });
 
 app.get('/api/services/:id', async (req, res) => {
+  setPublicCache(res);
   try {
     const id = parseInt(req.params.id, 10);
     if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid service.' });
@@ -253,6 +263,7 @@ app.get('/api/services/:id', async (req, res) => {
 
 // Only safe, public settings are exposed here. The contact email is never sent.
 app.get('/api/public-settings', async (req, res) => {
+  setPublicCache(res);
   try {
     const settings = await getSettings();
     res.json({
