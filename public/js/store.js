@@ -163,6 +163,16 @@
     });
   }
 
+  // Fiverr-style example searches: tap a hint to search that service.
+  var hints = document.getElementById('searchHints');
+  if (hints) hints.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-q]');
+    if (!btn) return;
+    searchTerm = btn.dataset.q;
+    if (searchBox) searchBox.value = btn.dataset.q;
+    loadServices();
+  });
+
   // ---- My List drawer ----
   var drawer = document.getElementById('listDrawer');
   function openList() {
