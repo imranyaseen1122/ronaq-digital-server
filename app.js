@@ -409,6 +409,32 @@ app.get('/api/orders/track', async (req, res) => {
   }
 });
 
+// Private watch feed for the owner's 6-hourly order checks: returns the
+// newest digital orders, but ONLY with the secret ORDERS_WATCH_TOKEN (set
+// in Vercel env). Without the token it answers 404, so the endpoint is
+// invisible to everyone else. No admin session is needed - a scheduled
+// check cannot log in as the admin (the password is the owner's).
+app.get('/api/watch/orders', async (req, res) => {
+  try {
+    const expected = String(process.env.ORDERS_WATCH_TOKEN || '');
+    const provided = String(req.query.token || '');
+    if (!expected || provided.length !== expected.length ||
+        !crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected))) {
+      return res.status(404).json({ error: 'Not found.' });
+    }
+    await ensureDigitalOrdersTable();
+    const result = await query(
+      `SELECT order_number, service_name, customer_name, phone, payment_method,
+              payment_status, status, created_at FROM digital_orders
+       ORDER BY created_at DESC LIMIT 50`,
+      []
+    );
+    res.json({ orders: result.rows });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Admin: setup, login, TOTP
 // ---------------------------------------------------------------------------
