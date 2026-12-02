@@ -149,10 +149,11 @@
     tab.addEventListener('click', function () {
       document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
       tab.classList.add('active');
-      ['services', 'settings'].forEach(function (name) {
+      ['orders', 'services', 'settings'].forEach(function (name) {
         var pane = $('tab-' + name);
         if (pane) pane.classList.toggle('hidden', name !== tab.dataset.tab);
       });
+      if (tab.dataset.tab === 'orders') loadOrders();
     });
   });
 
@@ -160,9 +161,79 @@
   function showDashboard() {
     show($('dashboard'));
     show($('logoutLink'));
+    loadOrders();
     loadServices();
     loadSettings();
   }
+
+  // ---- Orders (placed on the store - customer, service, payment, status) ----
+  function formatDate(value) {
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function loadOrders() {
+    var status = $('orderFilter').value;
+    var url = '/api/admin/orders' + (status ? '?status=' + encodeURIComponent(status) : '');
+    fetch(url)
+      .then(handleResponse)
+      .then(function (data) {
+        var body = $('ordersBody');
+        body.innerHTML = '';
+        $('ordersEmpty').classList.toggle('hidden', data.orders.length > 0);
+        data.orders.forEach(function (o) {
+          var tr = document.createElement('tr');
+          tr.innerHTML =
+            '<td><strong>' + escapeHtml(o.order_number) + '</strong><br><small>' + escapeHtml(formatDate(o.created_at)) + '</small></td>' +
+            '<td>' + escapeHtml(o.customer_name) + '<br>' + escapeHtml(o.phone) +
+              (o.details ? '<br><small>' + escapeHtml(o.details) + '</small>' : '') + '</td>' +
+            '<td>' + escapeHtml(o.service_name) + '</td>' +
+            '<td>' + escapeHtml(o.payment_method) + '<br>' +
+              '<select class="inline" data-pay="' + o.id + '">' +
+                ['Unpaid', 'Advance Paid', 'Paid', 'Refunded'].map(function (s) {
+                  return '<option' + (s === o.payment_status ? ' selected' : '') + '>' + s + '</option>';
+                }).join('') +
+              '</select></td>' +
+            '<td><span class="badge ' + escapeHtml(o.status) + '">' + escapeHtml(o.status) + '</span><br>' +
+              '<select class="inline" data-status="' + o.id + '" style="margin-top:6px">' +
+                ['Pending', 'Confirmed', 'In Progress', 'Delivered', 'Cancelled'].map(function (s) {
+                  return '<option' + (s === o.status ? ' selected' : '') + '>' + s + '</option>';
+                }).join('') +
+              '</select></td>' +
+            '<td><button class="btn btn-ghost btn-small" data-save-order="' + o.id + '">Save</button> ' +
+              '<button class="btn btn-ghost btn-small" data-del-order="' + o.id + '" data-num="' + escapeHtml(o.order_number) + '">Delete</button></td>';
+          body.appendChild(tr);
+        });
+        body.querySelectorAll('[data-save-order]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var id = btn.dataset.saveOrder;
+            var statusSel = body.querySelector('[data-status="' + id + '"]');
+            var paySel = body.querySelector('[data-pay="' + id + '"]');
+            fetch('/api/admin/orders/' + id, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: statusSel.value, payment_status: paySel.value }),
+            })
+              .then(handleResponse)
+              .then(loadOrders)
+              .catch(function (err) { alert(err.message); });
+          });
+        });
+        body.querySelectorAll('[data-del-order]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            if (!confirm('Delete this order?\n\n' + btn.dataset.num)) return;
+            fetch('/api/admin/orders/' + btn.dataset.delOrder, { method: 'DELETE' })
+              .then(handleResponse)
+              .then(loadOrders)
+              .catch(function (err) { alert(err.message); });
+          });
+        });
+      })
+      .catch(function (err) { showError($('fatalError'), err.message); });
+  }
+
+  $('orderFilter').addEventListener('change', loadOrders);
 
   // ---- Services ----
   function loadServices() {

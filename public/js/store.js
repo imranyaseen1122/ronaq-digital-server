@@ -133,12 +133,16 @@
         '<div class="svc-price-note">Price WhatsApp par confirm hogi — page par koi price nahi likhi.</div>' +
         '<div class="svc-actions">' +
           '<button class="btn btn-gold" data-add="' + s.id + '">+ Add to List</button>' +
+          '<button class="btn btn-red" data-order="' + s.id + '">📝 Order</button>' +
           waButtonHtml(s) +
         '</div>';
       grid.appendChild(card);
     });
     grid.querySelectorAll('[data-add]').forEach(function (btn) {
       btn.addEventListener('click', function () { addToList(parseInt(btn.dataset.add, 10)); });
+    });
+    grid.querySelectorAll('[data-order]').forEach(function (btn) {
+      btn.addEventListener('click', function () { openOrder(parseInt(btn.dataset.order, 10)); });
     });
   }
 
@@ -229,6 +233,99 @@
       okEl.textContent = 'Copy is not supported on this browser - please type the service names in WhatsApp instead.';
     }
   });
+
+  // ---- Order form: the order is saved on the store and lands in the ----
+  // ---- admin panel's Orders tab (payment = advance JazzCash/Easypaisa). ----
+  var orderDrawer = document.getElementById('orderDrawer');
+  var orderForm = document.getElementById('orderForm');
+  var orderServiceId = null;
+
+  function openOrder(id) {
+    var s = servicesById[id];
+    if (!s || !orderDrawer || !orderForm) return;
+    orderServiceId = id;
+    document.getElementById('orderServiceName').textContent = s.name;
+    var okEl = document.getElementById('orderOk');
+    var errEl = document.getElementById('orderError');
+    okEl.classList.add('hidden');
+    okEl.textContent = '';
+    errEl.classList.add('hidden');
+    errEl.textContent = '';
+    orderForm.classList.remove('hidden');
+    orderDrawer.classList.add('open');
+  }
+  function closeOrder() { if (orderDrawer) orderDrawer.classList.remove('open'); }
+
+  var orderClose = document.getElementById('orderClose');
+  if (orderClose) orderClose.addEventListener('click', closeOrder);
+  if (orderDrawer) {
+    orderDrawer.addEventListener('click', function (e) { if (e.target === orderDrawer) closeOrder(); });
+  }
+
+  if (orderForm) orderForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var errEl = document.getElementById('orderError');
+    var okEl = document.getElementById('orderOk');
+    errEl.classList.add('hidden');
+    errEl.textContent = '';
+    okEl.classList.add('hidden');
+    okEl.textContent = '';
+    var pay = document.querySelector('input[name="orderPay"]:checked');
+    var payload = {
+      service_id: orderServiceId,
+      name: document.getElementById('orderName').value.trim(),
+      phone: document.getElementById('orderPhone').value.trim(),
+      details: document.getElementById('orderDetails').value.trim(),
+      payment_method: pay ? pay.value : '',
+    };
+    fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+      .then(function (res) {
+        return res.json().then(function (data) {
+          if (!res.ok) throw new Error(data.error || 'Request failed.');
+          return data;
+        });
+      })
+      .then(function (data) {
+        orderForm.classList.add('hidden');
+        okEl.innerHTML = 'Order mil gaya! <strong>' + escapeHtml(data.order_number) + '</strong>' +
+          '<br>Price aur advance payment (' + escapeHtml(data.payment_method) + ') WhatsApp par confirm hogi.';
+        okEl.classList.remove('hidden');
+      })
+      .catch(function (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      });
+  });
+
+  // ---- Track your order (order number + phone) ----
+  var trackForm = document.getElementById('trackForm');
+  if (trackForm) trackForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var out = document.getElementById('trackResult');
+    out.textContent = 'Dhoond rahe hain...';
+    var num = document.getElementById('trackNumber').value.trim();
+    var ph = document.getElementById('trackPhone').value.trim();
+    fetch('/api/orders/track?number=' + encodeURIComponent(num) + '&phone=' + encodeURIComponent(ph))
+      .then(function (res) {
+        return res.json().then(function (data) {
+          if (!res.ok) throw new Error(data.error || 'Request failed.');
+          return data;
+        });
+      })
+      .then(function (data) {
+        var o = data.order;
+        out.innerHTML = '<strong>' + escapeHtml(o.order_number) + '</strong> — ' + escapeHtml(o.service_name) +
+          '<br>Status: <strong>' + escapeHtml(o.status) + '</strong> • Payment: <strong>' +
+          escapeHtml(o.payment_status) + '</strong> (' + escapeHtml(o.payment_method) + ')';
+      })
+      .catch(function (err) { out.textContent = err.message; });
+  });
+
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeOrder(); });
 
   updateListBadge();
 })();

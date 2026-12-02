@@ -202,6 +202,65 @@ function handleError(res, err) {
 }
 
 // ---------------------------------------------------------------------------
+// Digital orders: a customer orders a service on the store (name + phone +
+// service + advance payment method). The order is saved here and shows up
+// in the admin panel's Orders tab - the same "order data goes to admin"
+// flow as Ronaq Deals. Payment is advance only (no COD on digital
+// services): the famous local model is 50% advance, 50% on delivery, so
+// payment_status tracks Unpaid -> Advance Paid -> Paid.
+// ---------------------------------------------------------------------------
+
+const DIGITAL_ORDER_STATUSES = ['Pending', 'Confirmed', 'In Progress', 'Delivered', 'Cancelled'];
+const DIGITAL_PAYMENT_METHODS = ['JazzCash', 'Easypaisa'];
+const DIGITAL_PAYMENT_STATUSES = ['Unpaid', 'Advance Paid', 'Paid', 'Refunded'];
+
+function normalizePhone(raw) {
+  const digits = String(raw || '').replace(/[^0-9]/g, '');
+  if (/^03\d{9}$/.test(digits)) return digits;
+  if (/^92\d{10}$/.test(digits)) return '0' + digits.slice(2);
+  return null;
+}
+
+function generateDigitalOrderNumber() {
+  const rand = crypto.randomInt(100000, 999999);
+  return 'RDO-' + Date.now().toString().slice(-6) + rand.toString().slice(0, 2);
+}
+
+// The table is created by the app itself on first use (CREATE TABLE IF NOT
+// EXISTS), so no manual Supabase SQL step is needed. The same statement is
+// also saved as migrations/005-digital-orders.sql for the record.
+const DIGITAL_ORDERS_DDL =
+  `CREATE TABLE IF NOT EXISTS digital_orders (
+     id SERIAL PRIMARY KEY,
+     order_number TEXT UNIQUE NOT NULL,
+     service_id INTEGER,
+     service_name TEXT NOT NULL,
+     customer_name TEXT NOT NULL,
+     phone TEXT NOT NULL,
+     details TEXT NOT NULL DEFAULT '',
+     payment_method TEXT NOT NULL DEFAULT 'JazzCash',
+     payment_status TEXT NOT NULL DEFAULT 'Unpaid',
+     status TEXT NOT NULL DEFAULT 'Pending',
+     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   )`;
+
+let digitalOrdersTablePromise = null;
+function ensureDigitalOrdersTable() {
+  if (!digitalOrdersTablePromise) {
+    digitalOrdersTablePromise = dbAvailable()
+      ? pool.query(DIGITAL_ORDERS_DDL).catch((err) => {
+          // Let the next call retry: a cold-start race or a transient DB
+          // error must not wedge table creation forever.
+          digitalOrdersTablePromise = null;
+          throw err;
+        })
+      : Promise.resolve();
+  }
+  return digitalOrdersTablePromise;
+}
+
+// ---------------------------------------------------------------------------
 // Public pages
 // ---------------------------------------------------------------------------
 
@@ -272,6 +331,79 @@ app.get('/api/public-settings', async (req, res) => {
       store_whatsapp: settings.store_whatsapp,
       store_city: settings.store_city,
     });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Public API: place a digital-service order + track it
+// ---------------------------------------------------------------------------
+
+app.post('/api/orders', async (req, res) => {
+  if (!dbAvailable()) {
+    return res.status(503).json({ error: 'Database is not set up yet. Please finish the Supabase + Render setup in the README.' });
+  }
+  try {
+    await ensureDigitalOrdersTable();
+    const name = String(req.body.name || '').trim().slice(0, 80);
+    const phone = normalizePhone(req.body.phone);
+    const serviceId = parseInt(req.body.service_id, 10);
+    const details = String(req.body.details || '').trim().slice(0, 1000);
+    const paymentMethod = String(req.body.payment_method || '');
+    if (!name) return res.status(400).json({ error: 'Please enter your name.' });
+    if (!phone) return res.status(400).json({ error: 'Please enter a valid Pakistani mobile number (03XXXXXXXXX).' });
+    if (Number.isNaN(serviceId)) return res.status(400).json({ error: 'Please choose a service.' });
+    if (!DIGITAL_PAYMENT_METHODS.includes(paymentMethod)) {
+      return res.status(400).json({ error: 'Please choose a payment method (JazzCash or Easypaisa).' });
+    }
+    const svc = await query('SELECT id, name FROM services WHERE id = $1 AND active = TRUE', [serviceId]);
+    if (svc.rows.length === 0) return res.status(400).json({ error: 'That service is no longer available.' });
+    let orderNumber = '';
+    let created = null;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      orderNumber = generateDigitalOrderNumber();
+      try {
+        created = await query(
+          `INSERT INTO digital_orders (order_number, service_id, service_name, customer_name, phone, details, payment_method, payment_status, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'Unpaid', 'Pending') RETURNING id, order_number`,
+          [orderNumber, serviceId, svc.rows[0].name, name, phone, details, paymentMethod]
+        );
+        break;
+      } catch (err) {
+        if (err.code !== '23505') throw err;
+      }
+    }
+    if (!created) return res.status(500).json({ error: 'Could not create the order. Please try again.' });
+    res.json({
+      ok: true,
+      order_number: orderNumber,
+      payment_method: paymentMethod,
+      message: 'Your order has been saved. Price and advance payment will be confirmed on WhatsApp.',
+    });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.get('/api/orders/track', async (req, res) => {
+  try {
+    await ensureDigitalOrdersTable();
+    const orderNumber = String(req.query.number || '').trim().toUpperCase();
+    const phone = normalizePhone(req.query.phone);
+    if (!orderNumber || !phone) {
+      return res.status(400).json({ error: 'Please enter your order number and phone number.' });
+    }
+    const result = await query(
+      `SELECT order_number, service_name, customer_name, phone, details, payment_method,
+              payment_status, status, created_at FROM digital_orders
+       WHERE order_number = $1 AND phone = $2`,
+      [orderNumber, phone]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'No order found with that number and phone number.' });
+    }
+    res.json({ order: result.rows[0] });
   } catch (err) {
     handleError(res, err);
   }
@@ -546,6 +678,73 @@ app.delete('/api/admin/services/:id', requireAdmin, async (req, res) => {
     const id = parseInt(req.params.id, 10);
     if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid service.' });
     await query('DELETE FROM services WHERE id = $1', [id]);
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Admin API: digital orders (orders placed on the store land here)
+// ---------------------------------------------------------------------------
+
+app.get('/api/admin/orders', requireAdmin, async (req, res) => {
+  try {
+    await ensureDigitalOrdersTable();
+    const status = String(req.query.status || '').trim();
+    const clauses = [];
+    const params = [];
+    if (DIGITAL_ORDER_STATUSES.includes(status)) {
+      params.push(status);
+      clauses.push('status = $' + params.length);
+    }
+    const where = clauses.length ? 'WHERE ' + clauses.join(' AND ') : '';
+    const result = await query(
+      `SELECT id, order_number, service_id, service_name, customer_name, phone, details,
+              payment_method, payment_status, status, created_at
+       FROM digital_orders ${where} ORDER BY created_at DESC LIMIT 200`,
+      params
+    );
+    res.json({ orders: result.rows });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.put('/api/admin/orders/:id', requireAdmin, async (req, res) => {
+  try {
+    await ensureDigitalOrdersTable();
+    const id = parseInt(req.params.id, 10);
+    const status = String(req.body.status || '');
+    const paymentStatus = String(req.body.payment_status || '');
+    if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid order.' });
+    if (status && !DIGITAL_ORDER_STATUSES.includes(status)) {
+      return res.status(400).json({ error: 'Invalid status.' });
+    }
+    if (paymentStatus && !DIGITAL_PAYMENT_STATUSES.includes(paymentStatus)) {
+      return res.status(400).json({ error: 'Invalid payment status.' });
+    }
+    const sets = ['updated_at = NOW()'];
+    const params = [id];
+    if (status) { params.push(status); sets.push('status = $' + params.length); }
+    if (paymentStatus) { params.push(paymentStatus); sets.push('payment_status = $' + params.length); }
+    const result = await query('UPDATE digital_orders SET ' + sets.join(', ') + ' WHERE id = $1', params);
+    if (result.rowCount === 0) return res.status(404).json({ error: 'Order not found.' });
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Lets the admin remove test or spam orders. Ronaq Deals has no delete-order
+// route; Digital gets one because a wrong order here holds no stock.
+app.delete('/api/admin/orders/:id', requireAdmin, async (req, res) => {
+  try {
+    await ensureDigitalOrdersTable();
+    const id = parseInt(req.params.id, 10);
+    if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid order.' });
+    const result = await query('DELETE FROM digital_orders WHERE id = $1', [id]);
+    if (result.rowCount === 0) return res.status(404).json({ error: 'Order not found.' });
     res.json({ ok: true });
   } catch (err) {
     handleError(res, err);

@@ -86,11 +86,33 @@
   <!-- DASHBOARD -->
   <div id="dashboard" class="hidden">
     <div class="tabs">
-      <button class="tab active" data-tab="services">✦ Services</button>
+      <button class="tab active" data-tab="orders">📦 Orders</button>
+      <button class="tab" data-tab="services">✦ Services</button>
       <button class="tab" data-tab="settings">⚙️ Settings</button>
     </div>
 
-    <div class="admin-card" id="tab-services">
+    <div class="admin-card" id="tab-orders">
+      <h3>Orders</h3>
+      <p style="font-size:14px;color:var(--muted)">Orders placed on the store appear here — customer, service, advance payment method and status. Price is confirmed on WhatsApp; mark Advance Paid once the 50% advance arrives.</p>
+      <label for="orderFilter">Filter by status</label>
+      <select id="orderFilter" class="inline">
+        <option value="">All orders</option>
+        <option>Pending</option>
+        <option>Confirmed</option>
+        <option>In Progress</option>
+        <option>Delivered</option>
+        <option>Cancelled</option>
+      </select>
+      <div class="table-wrap" style="margin-top:10px">
+        <table>
+          <thead><tr><th>Order</th><th>Customer</th><th>Service</th><th>Payment</th><th>Status</th><th></th></tr></thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+      <div class="empty hidden" id="ordersEmpty">No orders yet. Orders placed on the website will appear here.</div>
+    </div>
+
+    <div class="admin-card hidden" id="tab-services">
       <h3>Services</h3>
       <p style="font-size:14px;color:var(--muted)">Services have no prices on the store — details and price are confirmed on WhatsApp only. No Cash on Delivery on digital services.</p>
       <button class="btn btn-red btn-small" id="addServiceBtn">+ Add Service</button>

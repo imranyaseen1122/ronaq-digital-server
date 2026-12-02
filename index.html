@@ -101,9 +101,15 @@
 
   <section class="section" id="track">
     <h2>Track Your Order 📦</h2>
-    <p>Apne order ki progress jaanne ke liye service ka naam likhein — status WhatsApp par confirm hoga.</p>
-    <div style="margin-top:12px"><a class="btn btn-gold" href="https://wa.me/923372856143" target="_blank" rel="noopener">Track on WhatsApp 💬</a></div>
-    <p style="font-size:13px;color:var(--muted)">Button dabane se WhatsApp khul jayega — wahan apna order number / service ka naam bhej dein, aap ko foran progress bata di jayegi.</p>
+    <p>Apna order number aur phone number likhein — status yahin dikh jayega.</p>
+    <form id="trackForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <input id="trackNumber" placeholder="Order number (RDO-...)" style="flex:1;min-width:160px" required>
+      <input id="trackPhone" placeholder="Phone (03XXXXXXXXX)" inputmode="tel" style="flex:1;min-width:160px" required>
+      <button class="btn btn-gold" type="submit">Track</button>
+    </form>
+    <p style="margin-top:10px" id="trackResult"></p>
+    <p style="font-size:13px;color:var(--muted)">Ya WhatsApp par apna order number bhej dein — wahan bhi progress bata di jayegi.</p>
+    <div style="margin-top:12px"><a class="btn btn-wa" href="https://wa.me/923372856143" target="_blank" rel="noopener">Track on WhatsApp 💬</a></div>
   </section>
 
   <section class="section" id="reviews">
@@ -180,6 +186,32 @@
       <a class="btn btn-wa" href="https://wa.me/923372856143" target="_blank" rel="noopener">💬 WhatsApp Par Bhejein</a>
     </div>
     <p style="font-size:13px;color:var(--muted)" id="copyListOk"></p>
+  </div>
+</div>
+
+<div class="list-drawer" id="orderDrawer">
+  <div class="list-panel">
+    <button class="modal-close" id="orderClose" aria-label="Close">✕</button>
+    <h2>📝 Order Service</h2>
+    <p><strong id="orderServiceName"></strong></p>
+    <p style="font-size:13px;color:var(--muted)">Price WhatsApp par confirm hogi. Advance payment — JazzCash / Easypaisa (50% advance, 50% delivery par).</p>
+    <form id="orderForm">
+      <label for="orderName">Your name</label>
+      <input id="orderName" required>
+      <label for="orderPhone">Phone (03XXXXXXXXX)</label>
+      <input id="orderPhone" inputmode="tel" required>
+      <label for="orderDetails">Details — kya chahiye? (optional)</label>
+      <textarea id="orderDetails" placeholder="e.g. 30-second TikTok video, apni clips bhejunga"></textarea>
+      <label>Advance payment method</label>
+      <div class="radio-row">
+        <label class="radio-card"><input type="radio" name="orderPay" value="JazzCash" checked> JazzCash</label>
+        <label class="radio-card"><input type="radio" name="orderPay" value="Easypaisa"> Easypaisa</label>
+      </div>
+      <p style="font-size:13px;color:var(--muted)">Number WhatsApp par milega — is page par koi number nahi diya gaya.</p>
+      <div style="margin-top:14px"><button class="btn btn-red" type="submit">Place Order</button></div>
+      <div class="form-error hidden" id="orderError"></div>
+    </form>
+    <div class="form-ok hidden" id="orderOk"></div>
   </div>
 </div>
 
