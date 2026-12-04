@@ -16,6 +16,31 @@
       .replace(/'/g, '&#39;');
   }
 
+  // Google Analytics: measure what customers actually do. Until now the
+  // stores only counted page views — WhatsApp taps and orders were
+  // invisible in Analytics. Guarded so the store still works if Analytics
+  // is blocked. Never sends names, phone numbers or addresses.
+  function trackEvent(name, params) {
+    try {
+      if (typeof gtag === 'function') gtag('event', name, params || {});
+    } catch (err) { /* ignore */ }
+  }
+
+  // Every WhatsApp tap on the storefront (service card, page sections,
+  // floating button, footer, assistant panel) counts as one customer
+  // action, with the service name when it is on a card.
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href^="https://wa.me/"]') : null;
+    if (!a) return;
+    var name = 'store';
+    var panel = a.closest('.ra-panel');
+    var card = a.closest('.svc-card');
+    if (panel) name = 'assistant';
+    else if (card && card.querySelector('.svc-name')) name = card.querySelector('.svc-name').textContent.trim();
+    else if (a.textContent) name = a.textContent.replace(/[^\p{L}\p{N} ]/gu, '').trim() || 'store';
+    trackEvent('whatsapp_click', { item_name: name });
+  });
+
   // ---- My List (stored on the customer's own phone until they send it) ----
   function getList() {
     try {
@@ -304,6 +329,13 @@
         okEl.innerHTML = 'Order mil gaya! <strong>' + escapeHtml(data.order_number) + '</strong>' +
           '<br>Price aur advance payment (' + escapeHtml(data.payment_method) + ') WhatsApp par confirm hogi.';
         okEl.classList.remove('hidden');
+        // Digital has no prices on the page, so an order is a lead, not a
+        // purchase with a value — Analytics counts it all the same.
+        var svc = servicesById[orderServiceId];
+        trackEvent('generate_lead', {
+          transaction_id: data.order_number,
+          item_name: svc ? svc.name : 'service',
+        });
       })
       .catch(function (err) {
         errEl.textContent = err.message;
