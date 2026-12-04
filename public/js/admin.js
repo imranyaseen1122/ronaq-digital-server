@@ -163,10 +163,15 @@
     show($('logoutLink'));
     loadOrders();
     loadStats();
-    startStatsRefresh();
+    startAutoRefresh();
     loadServices();
     loadSettings();
   }
+
+  document.getElementById('refreshData').addEventListener('click', function () {
+    loadStats();
+    loadOrders();
+  });
 
   // ---- Stats: how many people came, how many tapped WhatsApp ----
   function loadStats() {
@@ -179,12 +184,21 @@
       .catch(function () { /* stats are best-effort */ });
   }
 
-  // Keep the numbers fresh while the admin page stays open: re-fetch
-  // every 30 seconds. Guarded so repeated logins never stack timers.
+  // Keep ALL the data fresh while the admin page stays open: every
+  // 30 seconds re-fetch the numbers and, when the Orders tab is showing,
+  // the orders list too. The orders refresh is skipped while he is
+  // editing a row (a dropdown focused), so an unsaved change is never
+  // wiped. Silent: a failed background refresh never pops an alert.
+  // Guarded so repeated logins never stack timers.
   var statsTimer = null;
-  function startStatsRefresh() {
+  function startAutoRefresh() {
     if (statsTimer) return;
-    statsTimer = setInterval(loadStats, 30000);
+    statsTimer = setInterval(function () {
+      loadStats();
+      var tab = document.getElementById('tab-orders');
+      var ae = document.activeElement;
+      if (tab && !tab.classList.contains('hidden') && !(ae && tab.contains(ae))) loadOrders(true);
+    }, 30000);
   }
 
   // ---- Orders (placed on the store - customer, service, payment, status) ----
@@ -194,7 +208,7 @@
     return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
 
-  function loadOrders() {
+  function loadOrders(silent) {
     var status = $('orderFilter').value;
     var url = '/api/admin/orders' + (status ? '?status=' + encodeURIComponent(status) : '');
     fetch(url)
@@ -251,7 +265,7 @@
           });
         });
       })
-      .catch(function (err) { showError($('fatalError'), err.message); });
+      .catch(function (err) { if (!silent) showError($('fatalError'), err.message); });
   }
 
   $('orderFilter').addEventListener('change', loadOrders);
