@@ -163,6 +163,7 @@
     show($('logoutLink'));
     loadOrders();
     loadStats();
+    startStatsRefresh();
     loadServices();
     loadSettings();
   }
@@ -176,6 +177,14 @@
         $('statWhatsapp').textContent = String(data.whatsapp_clicks || 0);
       })
       .catch(function () { /* stats are best-effort */ });
+  }
+
+  // Keep the numbers fresh while the admin page stays open: re-fetch
+  // every 30 seconds. Guarded so repeated logins never stack timers.
+  var statsTimer = null;
+  function startStatsRefresh() {
+    if (statsTimer) return;
+    statsTimer = setInterval(loadStats, 30000);
   }
 
   // ---- Orders (placed on the store - customer, service, payment, status) ----
