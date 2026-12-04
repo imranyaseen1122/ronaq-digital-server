@@ -162,8 +162,20 @@
     show($('dashboard'));
     show($('logoutLink'));
     loadOrders();
+    loadStats();
     loadServices();
     loadSettings();
+  }
+
+  // ---- Stats: how many people came, how many tapped WhatsApp ----
+  function loadStats() {
+    fetch('/api/admin/stats')
+      .then(handleResponse)
+      .then(function (data) {
+        $('statVisitors').textContent = String(data.visitors || 0);
+        $('statWhatsapp').textContent = String(data.whatsapp_clicks || 0);
+      })
+      .catch(function () { /* stats are best-effort */ });
   }
 
   // ---- Orders (placed on the store - customer, service, payment, status) ----
