@@ -331,3 +331,34 @@ select.inline { width: auto; padding: 7px 9px; font-size: 13px; }
 }
 .store-card.current { border-color: var(--gold); border-width: 2px; }
 .store-card .store-tag { font-size: 12px; font-weight: 800; color: var(--gold-dark); letter-spacing: .04em; }
+
+/* design-2026-12-13: fresh theme — deep violet, rose accent, lavender background */
+:root {
+  --navy: #2e1065; --navy-2: #4c1d95; --navy-3: #6d28d9;
+  --gold: #ec4899; --gold-dark: #db2777; --gold-soft: #fae8ff;
+  --ink: #241733; --muted: #6d6480; --line: #e9e2f7;
+  --bg: #f7f3ff; --card: #ffffff;
+}
+body { background: linear-gradient(180deg, #fbf8ff, #f7f3ff 320px); }
+a { color: #6d28d9; }
+.topbar { background: linear-gradient(90deg, #2e1065, #4c1d95); border-bottom: 3px solid #ec4899; }
+.brand-tag { color: #f9a8d4; }
+.cart-count { color: #fff; }
+.hero {
+  background:
+    radial-gradient(620px 300px at 88% 0%, rgba(236,72,153,.45), transparent 60%),
+    radial-gradient(520px 280px at 8% 110%, rgba(139,92,246,.4), transparent 60%),
+    linear-gradient(135deg, #2e1065, #4c1d95 55%, #6d28d9);
+  border-bottom: 5px solid #ec4899; border-radius: 20px;
+  box-shadow: 0 18px 44px rgba(46,16,101,.28);
+}
+.hero h1 .gold { color: #f9a8d4; }
+.btn { border-radius: 12px; }
+.btn-gold { color: #fff; box-shadow: 0 6px 16px rgba(236,72,153,.35); }
+.btn-white { color: #2e1065; }
+.chip.active { background: var(--gold); color: #fff; border-color: var(--gold); }
+.card { border-radius: 18px; box-shadow: 0 4px 16px rgba(36,23,51,.06); }
+.card:hover { border-color: rgba(236,72,153,.55); box-shadow: 0 18px 38px rgba(76,29,149,.18); }
+.offer, .section, .notice { border-radius: 16px; box-shadow: 0 4px 14px rgba(36,23,51,.05); }
+.bottomnav { background: #2e1065; border-top-color: #ec4899; }
+.tab.active { color: #fff; }
