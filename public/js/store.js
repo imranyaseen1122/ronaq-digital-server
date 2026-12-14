@@ -180,7 +180,7 @@
         (includesHtml ? '<ul class="svc-includes">' + includesHtml + '</ul>' : '') +
         (s.best ? '<div class="svc-best"><strong>Best for:</strong> ' + escapeHtml(s.best) + '</div>' : '') +
         stockLabel(s) +
-        '<div class="svc-price-note">Price WhatsApp par confirm hogi — page par koi price nahi likhi.</div>' +
+        '<div class="svc-price-note">Price is confirmed on WhatsApp — no price is shown on this page.</div>' +
         '<div class="svc-actions">' +
           '<button class="btn btn-gold" data-add="' + s.id + '">+ Add to List</button>' +
           '<button class="btn btn-red" data-order="' + s.id + '">📝 Order</button>' +
@@ -358,8 +358,8 @@
       })
       .then(function (data) {
         orderForm.classList.add('hidden');
-        okEl.innerHTML = 'Order mil gaya! <strong>' + escapeHtml(data.order_number) + '</strong>' +
-          '<br>Price aur advance payment (' + escapeHtml(data.payment_method) + ') WhatsApp par confirm hogi.';
+        okEl.innerHTML = 'Order received! <strong>' + escapeHtml(data.order_number) + '</strong>' +
+          '<br>Price and advance payment (' + escapeHtml(data.payment_method) + ') will be confirmed on WhatsApp.';
         okEl.classList.remove('hidden');
         // Digital has no prices on the page, so an order is a lead, not a
         // purchase with a value — Analytics counts it all the same.
@@ -380,7 +380,7 @@
   if (trackForm) trackForm.addEventListener('submit', function (e) {
     e.preventDefault();
     var out = document.getElementById('trackResult');
-    out.textContent = 'Dhoond rahe hain...';
+    out.textContent = 'Searching...';
     var num = document.getElementById('trackNumber').value.trim();
     var ph = document.getElementById('trackPhone').value.trim();
     fetch('/api/orders/track?number=' + encodeURIComponent(num) + '&phone=' + encodeURIComponent(ph))

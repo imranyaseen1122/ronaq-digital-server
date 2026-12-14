@@ -20,128 +20,128 @@ const pool = new Pool({
 const SERVICES = [
   {
     "name": "Short Video Editing — TikTok / Reels / Shorts",
-    "urdu": "Chhoti videos ki professional editing — fast cuts, captions aur music ke saath",
+    "urdu": "Professional editing for short videos — with fast cuts, captions and music",
     "category": "video",
     "icon": "🎬",
-    "includes": ["Fast cuts & smooth transitions", "Urdu / English captions (subtitles)", "Music & sound effects add", "Hook start — pehle 3 seconds mazboot"],
-    "best": "TikTok, Instagram Reels, YouTube Shorts ke liye",
+    "includes": ["Fast cuts & smooth transitions", "Urdu / English captions (subtitles)", "Music & sound effects add", "Strong hook start — first 3 seconds"],
+    "best": "For TikTok, Instagram Reels and YouTube Shorts",
     "whatsapp_enabled": true
   },
   {
     "name": "Long Video Editing — YouTube",
-    "urdu": "YouTube videos ki mukammal editing — vlog, review ya informational video",
+    "urdu": "Complete editing for YouTube videos — vlog, review or informational video",
     "category": "video",
     "icon": "📺",
-    "includes": ["Intro / outro & clean cuts", "Captions, titles & overlays", "Background music (balanced volume)", "Thumbnail ke liye frame suggestions"],
-    "best": "YouTube channels ke liye",
+    "includes": ["Intro / outro & clean cuts", "Captions, titles & overlays", "Background music (balanced volume)", "Frame suggestions for your thumbnail"],
+    "best": "For YouTube channels",
     "whatsapp_enabled": true
   },
   {
     "name": "Logo Design",
-    "urdu": "Apne business, shop ya page ke liye unique logo",
+    "urdu": "A unique logo for your business, shop or page",
     "category": "design",
     "icon": "👑",
-    "includes": ["Business naam ke hisaab se design", "2–3 design options mein se choice", "Final logo clear file mein", "Profile photo ke size mein bhi tayyar"],
-    "best": "Naye business, shop aur pages ke liye",
+    "includes": ["Design matched to your business name", "Choose from 2–3 design options", "Final logo in a clear file", "Also prepared in profile photo size"],
+    "best": "For new businesses, shops and pages",
     "whatsapp_enabled": true
   },
   {
     "name": "Post & Banner Design",
-    "urdu": "Facebook / Instagram posts, sale banners aur offer designs",
+    "urdu": "Facebook / Instagram posts, sale banners and offer designs",
     "category": "design",
     "icon": "🖼️",
-    "includes": ["Product ya offer post design", "Sale / discount banner", "WhatsApp status size bhi available", "Text Urdu ya English — jaise chahiye"],
-    "best": "Store offers aur roz ki posts ke liye",
+    "includes": ["Product or offer post design", "Sale / discount banner", "WhatsApp status size also available", "Text in Urdu or English — as you like"],
+    "best": "For store offers and daily posts",
     "whatsapp_enabled": true
   },
   {
     "name": "TikTok Account Setup",
-    "urdu": "TikTok account bilkul ready — profile se bio tak sab set",
+    "urdu": "TikTok account fully ready — everything set, from profile to bio",
     "category": "setup",
     "icon": "🎵",
-    "includes": ["Profile photo & naam set", "Bio likh kar tayyar", "Category & basic settings", "Pehli video ke liye guidance"],
-    "best": "Naya TikTok shuru karne walon ke liye",
+    "includes": ["Profile photo & name set", "Bio written and ready", "Category & basic settings", "Guidance for your first video"],
+    "best": "For anyone starting a new TikTok",
     "whatsapp_enabled": true
   },
   {
     "name": "Facebook Page Setup",
-    "urdu": "Business ya creator Facebook page — mukammal setup",
+    "urdu": "Business or creator Facebook page — complete setup",
     "category": "setup",
     "icon": "📘",
-    "includes": ["Profile + cover photo set", "About / bio & contact info", "Category, timing & page settings", "WhatsApp button page par link"],
-    "best": "Business aur shop pages ke liye",
+    "includes": ["Profile + cover photo set", "About / bio & contact info", "Category, timing & page settings", "WhatsApp button linked on the page"],
+    "best": "For business and shop pages",
     "whatsapp_enabled": true
   },
   {
     "name": "Complete Account Setup — All Platforms",
-    "urdu": "TikTok, Facebook, Instagram, YouTube — sab accounts ek saath handle / setup",
+    "urdu": "TikTok, Facebook, Instagram, YouTube — all accounts set up together",
     "category": "setup",
     "icon": "🌐",
-    "includes": ["Sab platforms par same naam & branding", "Har jagah profile, bio & links set", "Ek doosre se connected pages", "Sab kuch ready — bas post karein"],
-    "best": "Jo sab jagah ek saath shuru karna chahte hain",
+    "includes": ["Same name & branding on all platforms", "Profile, bio & links set everywhere", "Pages connected to each other", "Everything ready — just start posting"],
+    "best": "For anyone starting everywhere at once",
     "whatsapp_enabled": true
   },
   {
     "name": "Social Media Management — Monthly",
-    "urdu": "Aap ke pages ki monthly dekh bhaal — posts, design aur schedule",
+    "urdu": "Monthly care of your pages — posts, design and schedule",
     "category": "social",
     "icon": "📈",
-    "includes": ["Regular posts ka schedule", "Post design included", "Offers & campaigns ki posts", "Monthly progress WhatsApp par"],
-    "best": "Busy shop owners ke liye",
+    "includes": ["Regular posting schedule", "Post design included", "Posts for offers & campaigns", "Monthly progress on WhatsApp"],
+    "best": "For busy shop owners",
     "whatsapp_enabled": true
   },
   {
     "name": "Premium Account",
-    "urdu": "Premium accounts available hain — tafseel aur price WhatsApp par",
+    "urdu": "Premium accounts are available — details and price on WhatsApp",
     "category": "extra",
     "icon": "⭐",
-    "includes": ["Jo account chahiye, WhatsApp par poochhein", "Availability pehle confirm ki jayegi", "Price WhatsApp par confirm hogi", "Payment advance — JazzCash / Easypaisa"],
-    "best": "Details aur price sirf WhatsApp par — pehle confirm, phir order",
+    "includes": ["Ask on WhatsApp for the account you need", "Availability is confirmed first", "Price is confirmed on WhatsApp", "Payment advance — JazzCash / Easypaisa"],
+    "best": "Details and price only on WhatsApp — confirm first, then order",
     "whatsapp_enabled": true
   },
   {
-    "name": "Service — Koi Bhi Digital Service",
-    "urdu": "Upar wali list ke ilawa koi aur digital service chahiye? WhatsApp par bata dein",
+    "name": "Service — Any Digital Service",
+    "urdu": "Need another digital service not in the list above? Tell us on WhatsApp",
     "category": "extra",
     "icon": "🧰",
-    "includes": ["Apni requirement WhatsApp par bhejein", "Ho sakegi to price aur time confirm kar diya jayega", "Chhota ya bara kaam — pehle poochh lein", "Payment advance — JazzCash / Easypaisa"],
-    "best": "Jo service list mein nahi, woh bhi poochh sakte hain",
+    "includes": ["Send your requirement on WhatsApp", "If it can be done, price and time will be confirmed", "Small or big job — ask first", "Payment advance — JazzCash / Easypaisa"],
+    "best": "You can also ask for a service not in the list",
     "whatsapp_enabled": true
   },
   {
     "name": "Digital Marketing Course",
-    "urdu": "Digital marketing seekhne ke liye course available hai — tafseel WhatsApp par",
+    "urdu": "A course to learn digital marketing is available — details on WhatsApp",
     "category": "extra",
     "icon": "🎓",
-    "includes": ["Course ki tafseel WhatsApp par milegi", "Price WhatsApp par confirm hogi", "Sawal ho to pehle WhatsApp par poochh lein", "Payment advance — JazzCash / Easypaisa"],
-    "best": "Digital marketing seekhne walon ke liye",
+    "includes": ["Course details are given on WhatsApp", "Price is confirmed on WhatsApp", "If you have a question, ask on WhatsApp first", "Payment advance — JazzCash / Easypaisa"],
+    "best": "For anyone who wants to learn digital marketing",
     "whatsapp_enabled": true
   },
   {
     "name": "TikTok Accounts — UK & All Countries",
-    "urdu": "TikTok UK account aur doosre countries ke accounts available hain — tafseel WhatsApp par",
+    "urdu": "TikTok UK accounts and accounts for other countries are available — details on WhatsApp",
     "category": "extra",
     "icon": "🌍",
-    "includes": ["TikTok UK account available", "USA, Canada aur doosre countries — WhatsApp par poochhein", "Availability pehle confirm ki jayegi", "Price WhatsApp par confirm hogi", "Payment advance — JazzCash / Easypaisa"],
-    "best": "Details aur price sirf WhatsApp par — pehle confirm, phir order",
+    "includes": ["TikTok UK account available", "USA, Canada and other countries — ask on WhatsApp", "Availability is confirmed first", "Price is confirmed on WhatsApp", "Payment advance — JazzCash / Easypaisa"],
+    "best": "Details and price only on WhatsApp — confirm first, then order",
     "whatsapp_enabled": true
   },
   {
     "name": "Muse AI Account",
-    "urdu": "Muse AI account available hai — tafseel aur price WhatsApp par",
+    "urdu": "Muse AI accounts are available — details and price on WhatsApp",
     "category": "extra",
     "icon": "🤖",
-    "includes": ["Muse AI account available", "Availability pehle confirm ki jayegi", "Price WhatsApp par confirm hogi", "Payment advance — JazzCash / Easypaisa"],
-    "best": "Details aur price sirf WhatsApp par — pehle confirm, phir order",
+    "includes": ["Muse AI account available", "Availability is confirmed first", "Price is confirmed on WhatsApp", "Payment advance — JazzCash / Easypaisa"],
+    "best": "Details and price only on WhatsApp — confirm first, then order",
     "whatsapp_enabled": true
   },
   {
     "name": "Muse AI Tokens",
-    "urdu": "Muse AI tokens available hain — tafseel aur price WhatsApp par",
+    "urdu": "Muse AI tokens are available — details and price on WhatsApp",
     "category": "extra",
     "icon": "🔑",
-    "includes": ["Muse AI tokens — WhatsApp par poochhein", "Availability pehle confirm ki jayegi", "Price WhatsApp par confirm hogi", "Payment advance — JazzCash / Easypaisa"],
-    "best": "Details aur price sirf WhatsApp par — pehle confirm, phir order",
+    "includes": ["Muse AI tokens — ask on WhatsApp", "Availability is confirmed first", "Price is confirmed on WhatsApp", "Payment advance — JazzCash / Easypaisa"],
+    "best": "Details and price only on WhatsApp — confirm first, then order",
     "whatsapp_enabled": true
   },
 ];
@@ -149,8 +149,8 @@ const SERVICES = [
 const SETTINGS = [
   ['store_whatsapp', process.env.STORE_WHATSAPP || '+923372856143'],
   ['store_city', 'Mailsi, District Vehari, Punjab'],
-  ['jazzcash_instructions', 'JazzCash number WhatsApp par milega. Order ke baad WhatsApp par rabta karein.'],
-  ['easypaisa_instructions', 'Easypaisa number WhatsApp par milega. Order ke baad WhatsApp par rabta karein.'],
+  ['jazzcash_instructions', 'You will get the JazzCash number on WhatsApp. Please contact us on WhatsApp after placing your order.'],
+  ['easypaisa_instructions', 'You will get the Easypaisa number on WhatsApp. Please contact us on WhatsApp after placing your order.'],
 ];
 
 // Runs the seed against the given pool (defaults to this file's own pool)
