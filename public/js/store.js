@@ -179,6 +179,7 @@
         '<div class="svc-urdu">' + escapeHtml(s.urdu || '') + '</div>' +
         (includesHtml ? '<ul class="svc-includes">' + includesHtml + '</ul>' : '') +
         (s.best ? '<div class="svc-best"><strong>Best for:</strong> ' + escapeHtml(s.best) + '</div>' : '') +
+        stockLabel(s) +
         '<div class="svc-price-note">Price WhatsApp par confirm hogi — page par koi price nahi likhi.</div>' +
         '<div class="svc-actions">' +
           '<button class="btn btn-gold" data-add="' + s.id + '">+ Add to List</button>' +
@@ -193,6 +194,13 @@
     grid.querySelectorAll('[data-order]').forEach(function (btn) {
       btn.addEventListener('click', function () { openOrder(parseInt(btn.dataset.order, 10)); });
     });
+  }
+
+  function stockLabel(s) {
+    if (s.stock === undefined || s.stock === null) return '';
+    if (s.stock <= 0) return '<div class="card-stock out">Out of stock</div>';
+    if (s.stock <= 2) return '<div class="card-stock low">Only ' + s.stock + ' left!</div>';
+    return '<div class="card-stock">In stock: ' + s.stock + '</div>';
   }
 
   function categoryLabel(slug) {

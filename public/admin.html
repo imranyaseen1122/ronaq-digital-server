@@ -129,7 +129,7 @@
       <button class="btn btn-red btn-small" id="addServiceBtn">+ Add Service</button>
       <div class="table-wrap" style="margin-top:10px">
         <table>
-          <thead><tr><th>Name</th><th>Category</th><th>WhatsApp</th><th>Shown</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Category</th><th>Stock</th><th>WhatsApp</th><th>Shown</th><th></th></tr></thead>
           <tbody id="servicesBody"></tbody>
         </table>
       </div>
@@ -158,6 +158,8 @@
           <textarea id="sfIncludes" placeholder="Fast cuts &amp; smooth transitions&#10;Urdu / English captions"></textarea>
           <label for="sfBest">Best for</label>
           <input id="sfBest" placeholder="e.g. TikTok, Instagram Reels">
+          <label for="sfStock">Stock</label>
+          <input id="sfStock" type="number" min="0" step="1" value="5">
           <label>WhatsApp button — show an order button for this service on the store?</label>
           <div class="radio-row" id="sfWaRow">
             <label class="radio-card"><input type="radio" name="sfWa" value="yes" checked> Yes</label>

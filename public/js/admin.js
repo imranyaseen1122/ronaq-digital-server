@@ -296,6 +296,7 @@
       return '<tr>' +
         '<td>' + escapeHtml(s.name) + '</td>' +
         '<td>' + escapeHtml(categoryLabel(s.category)) + '</td>' +
+        '<td>' + (s.stock === undefined || s.stock === null ? '' : s.stock) + '</td>' +
         '<td>' + (s.whatsapp_enabled ? 'Yes' : 'No') + '</td>' +
         '<td>' + (s.active ? 'Yes' : 'No') + '</td>' +
         '<td>' +
@@ -385,6 +386,7 @@
     showImagePreview('sfImage', 'sfImagePreview');
     $('sfIncludes').value = s && Array.isArray(s.includes) ? s.includes.join('\n') : '';
     $('sfBest').value = s ? (s.best || '') : '';
+    $('sfStock').value = s && s.stock !== undefined && s.stock !== null ? s.stock : 5;
     document.querySelector('input[name="sfWa"][value="' + (s && s.whatsapp_enabled === false ? 'no' : 'yes') + '"]').checked = true;
     $('sfActive').checked = s ? s.active !== false : true;
     hideError($('serviceFormError'));
@@ -411,6 +413,7 @@
       image: $('sfImage').value,
       includes: $('sfIncludes').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean),
       best: $('sfBest').value,
+      stock: $('sfStock').value,
       whatsapp_enabled: waYes ? waYes.value === 'yes' : true,
       active: $('sfActive').checked,
     };

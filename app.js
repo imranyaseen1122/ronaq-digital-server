@@ -183,6 +183,7 @@ function publicService(row) {
     // The public store only shows a WhatsApp order button for this service
     // when whatsapp_enabled is true (set in the admin panel, default Yes).
     whatsapp_enabled: row.whatsapp_enabled !== false,
+    stock: row.stock,
   };
 }
 
@@ -325,7 +326,7 @@ app.get('/api/services', async (req, res) => {
       clauses.push('(LOWER(name) LIKE $' + params.length + ' OR LOWER(urdu) LIKE $' + params.length + ')');
     }
     const result = await query(
-      'SELECT id, name, urdu, category, icon, image, includes, best, whatsapp_enabled FROM services WHERE ' +
+      'SELECT id, name, urdu, category, icon, image, includes, best, whatsapp_enabled, stock FROM services WHERE ' +
         clauses.join(' AND ') + ' ORDER BY id ASC',
       params
     );
@@ -341,7 +342,7 @@ app.get('/api/services/:id', async (req, res) => {
     const id = parseInt(req.params.id, 10);
     if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid service.' });
     const result = await query(
-      'SELECT id, name, urdu, category, icon, image, includes, best, whatsapp_enabled FROM services WHERE id = $1 AND active = TRUE',
+      'SELECT id, name, urdu, category, icon, image, includes, best, whatsapp_enabled, stock FROM services WHERE id = $1 AND active = TRUE',
       [id]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'Service not found.' });
@@ -461,18 +462,6 @@ app.get('/api/orders/track', async (req, res) => {
 });
 
 
-// TEMP one-off 2026-12-15: add services.stock + set all to 4/5 (owner request).
-// Token-gated with ORDERS_WATCH_TOKEN; removed right after use.
-app.post('/api/watch/stock-20261215', async (req, res) => {
-  try {
-    const expected = String(process.env.ORDERS_WATCH_TOKEN || '');
-    if (!expected || String(req.query.token || '') !== expected) return res.status(404).json({ error: 'Not found.' });
-    await query('ALTER TABLE services ADD COLUMN IF NOT EXISTS stock INTEGER NOT NULL DEFAULT 5 CHECK (stock >= 0)');
-    const r = await query('UPDATE services SET stock = CASE WHEN id % 2 = 1 THEN 4 ELSE 5 END, updated_at = NOW()');
-    const c = await query('SELECT stock, COUNT(*)::int AS n FROM services GROUP BY stock ORDER BY stock');
-    res.json({ ok: true, updated: r.rowCount, counts: c.rows });
-  } catch (err) { handleError(res, err); }
-});
 
 // Private watch feed for the owner's 6-hourly order checks: returns the
 // newest digital orders, but ONLY with the secret ORDERS_WATCH_TOKEN (set
@@ -700,7 +689,7 @@ app.post('/api/admin/seed', requireAdmin, async (req, res) => {
 app.get('/api/admin/services', requireAdmin, async (req, res) => {
   try {
     const result = await query(
-      'SELECT id, name, urdu, category, icon, image, includes, best, whatsapp_enabled, active, created_at FROM services ORDER BY id ASC',
+      'SELECT id, name, urdu, category, icon, image, includes, best, whatsapp_enabled, stock, active, created_at FROM services ORDER BY id ASC',
       []
     );
     res.json({ services: result.rows, categories: SERVICE_CATEGORIES });
@@ -728,9 +717,11 @@ function validateServiceInput(body) {
   // WhatsApp button toggle from the admin form: Yes (default) = the service
   // shows a WhatsApp order button on the public store; No = it does not.
   const whatsappEnabled = body.whatsapp_enabled !== false && body.whatsapp_enabled !== 'false' && body.whatsapp_enabled !== 'no';
+  const stock = body.stock === undefined || body.stock === '' ? 5 : parseInt(body.stock, 10);
+  if (Number.isNaN(stock) || stock < 0) return { error: 'Stock must be 0 or more.' };
   if (!name) return { error: 'Service name is required.' };
   if (!SERVICE_CATEGORY_SLUGS.includes(category)) return { error: 'Please choose a valid category.' };
-  return { name, urdu, category, icon, image, includes, best, active, whatsapp_enabled: whatsappEnabled };
+  return { name, urdu, category, icon, image, includes, best, active, stock, whatsapp_enabled: whatsappEnabled };
 }
 
 app.post('/api/admin/services', requireAdmin, async (req, res) => {
@@ -738,8 +729,8 @@ app.post('/api/admin/services', requireAdmin, async (req, res) => {
     const input = validateServiceInput(req.body);
     if (input.error) return res.status(400).json({ error: input.error });
     const result = await query(
-      'INSERT INTO services (name, urdu, category, icon, image, includes, best, whatsapp_enabled, active) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id',
-      [input.name, input.urdu, input.category, input.icon, input.image, input.includes, input.best, input.whatsapp_enabled, input.active]
+      'INSERT INTO services (name, urdu, category, icon, image, includes, best, whatsapp_enabled, stock, active) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id',
+      [input.name, input.urdu, input.category, input.icon, input.image, input.includes, input.best, input.whatsapp_enabled, input.stock, input.active]
     );
     res.json({ ok: true, id: result.rows[0].id });
   } catch (err) {
@@ -754,8 +745,8 @@ app.put('/api/admin/services/:id', requireAdmin, async (req, res) => {
     const input = validateServiceInput(req.body);
     if (input.error) return res.status(400).json({ error: input.error });
     const result = await query(
-      'UPDATE services SET name = $2, urdu = $3, category = $4, icon = $5, image = $6, includes = $7, best = $8, whatsapp_enabled = $9, active = $10, updated_at = NOW() WHERE id = $1',
-      [id, input.name, input.urdu, input.category, input.icon, input.image, input.includes, input.best, input.whatsapp_enabled, input.active]
+      'UPDATE services SET name = $2, urdu = $3, category = $4, icon = $5, image = $6, includes = $7, best = $8, whatsapp_enabled = $9, stock = $10, active = $11, updated_at = NOW() WHERE id = $1',
+      [id, input.name, input.urdu, input.category, input.icon, input.image, input.includes, input.best, input.whatsapp_enabled, input.stock, input.active]
     );
     if (result.rowCount === 0) return res.status(404).json({ error: 'Service not found.' });
     res.json({ ok: true });
