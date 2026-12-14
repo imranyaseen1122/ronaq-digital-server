@@ -463,6 +463,15 @@ app.get('/api/orders/track', async (req, res) => {
 
 
 
+
+// TEMP diag 2026-12-15
+app.get('/api/watch/diag-20261215', async (req, res) => {
+  const expected = String(process.env.ORDERS_WATCH_TOKEN || '');
+  if (!expected || String(req.query.token || '') !== expected) return res.status(404).json({ error: 'Not found.' });
+  try { const r = await query('SELECT stock FROM services LIMIT 1'); res.json({ ok: true, row: r.rows[0] }); }
+  catch (err) { res.json({ ok: false, code: err.code, message: err.message }); }
+});
+
 // Private watch feed for the owner's 6-hourly order checks: returns the
 // newest digital orders, but ONLY with the secret ORDERS_WATCH_TOKEN (set
 // in Vercel env). Without the token it answers 404, so the endpoint is
