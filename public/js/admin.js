@@ -149,11 +149,12 @@
     tab.addEventListener('click', function () {
       document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
       tab.classList.add('active');
-      ['orders', 'services', 'settings'].forEach(function (name) {
+      ['orders', 'services', 'settings', 'messages'].forEach(function (name) {
         var pane = $('tab-' + name);
         if (pane) pane.classList.toggle('hidden', name !== tab.dataset.tab);
       });
       if (tab.dataset.tab === 'orders') loadOrders();
+      if (tab.dataset.tab === 'messages') loadMessages();
     });
   });
 
@@ -499,4 +500,57 @@
       .then(function () { window.location.reload(); })
       .catch(function () { window.location.reload(); });
   });
+
+  // ---- Messages (Contact Admin form + Ronaq Assistant) ----
+  function loadMessages() {
+    fetch('/api/admin/messages')
+      .then(handleResponse)
+      .then(function (data) {
+        var body = document.getElementById('messagesBody');
+        body.innerHTML = '';
+        document.getElementById('messagesEmpty').classList.toggle('hidden', data.messages.length > 0);
+        data.messages.forEach(function (m) {
+          var waNum = String(m.phone || '').replace(/[^0-9]/g, '');
+          if (waNum.charAt(0) === '0') waNum = '92' + waNum.slice(1);
+          var tr = document.createElement('tr');
+          tr.innerHTML =
+            '<td>' + escapeHtml(m.name) + (m.is_read ? '' : ' <strong>(new)</strong>') + (m.replied ? ' <strong>✓ replied</strong>' : '') + '</td>' +
+            '<td>' + escapeHtml(m.phone || '—') + '</td>' +
+            '<td>' + escapeHtml(m.message) + '</td>' +
+            '<td>' + formatDate(m.created_at) + '</td>' +
+            '<td style="white-space:nowrap">' +
+            (waNum.length >= 10 ? '<a class="btn btn-ghost btn-small" href="https://wa.me/' + waNum + '" target="_blank" rel="noopener">💬 Reply</a> ' : '') +
+            (m.is_read ? '' : '<button class="btn btn-ghost btn-small" data-read="' + m.id + '">Mark read</button> ') +
+            '<button class="btn btn-ghost btn-small" data-replied="' + m.id + '" data-val="' + (m.replied ? '0' : '1') + '">' + (m.replied ? 'Undo replied' : 'Mark replied') + '</button> ' +
+            '<button class="btn btn-ghost btn-small" data-del-message="' + m.id + '">Delete</button></td>';
+          body.appendChild(tr);
+        });
+        body.querySelectorAll('[data-del-message]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            if (!confirm('Delete this message?')) return;
+            fetch('/api/admin/messages/' + btn.dataset.delMessage, { method: 'DELETE' })
+              .then(handleResponse).then(loadMessages)
+              .catch(function (err) { alert(err.message); });
+          });
+        });
+        body.querySelectorAll('[data-read]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            fetch('/api/admin/messages/' + btn.dataset.read + '/read', { method: 'PUT' })
+              .then(handleResponse).then(loadMessages)
+              .catch(function (err) { alert(err.message); });
+          });
+        });
+        body.querySelectorAll('[data-replied]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            fetch('/api/admin/messages/' + btn.dataset.replied + '/replied', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ replied: btn.dataset.val === '1' }),
+            }).then(handleResponse).then(loadMessages)
+              .catch(function (err) { alert(err.message); });
+          });
+        });
+      })
+      .catch(function (err) { alert(err.message); });
+  }
 })();

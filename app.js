@@ -300,6 +300,29 @@ async function saveVideoMapEntry(key,id,video){
   const problem=await saveSettings({[key]:JSON.stringify(map)},[key]);
   if(problem)throw new Error(problem);
 }
+// Contact-admin messages (leave-a-message form + assistant). One shared
+// table; the store column keeps each store's messages in its own admin.
+// Created/extended lazily on first contact use — never in catalogue routes.
+const CONTACT_DDL =
+  `CREATE TABLE IF NOT EXISTS contact_messages (
+     id SERIAL PRIMARY KEY,
+     name TEXT NOT NULL,
+     phone TEXT NOT NULL DEFAULT '',
+     message TEXT NOT NULL,
+     is_read BOOLEAN NOT NULL DEFAULT FALSE,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   );
+   ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS store TEXT NOT NULL DEFAULT 'deals';
+   ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS replied BOOLEAN NOT NULL DEFAULT FALSE`;
+let contactTablePromise = null;
+function ensureContactTable() {
+  if (!contactTablePromise) {
+    contactTablePromise = dbAvailable()
+      ? pool.query(CONTACT_DDL).catch((err) => { contactTablePromise = null; throw err; })
+      : Promise.resolve();
+  }
+  return contactTablePromise;
+}
 function findOfferByCode(settings,code){
   const wanted=String(code||'').trim().toUpperCase(); if(!wanted)return null;
   return parseOffers(settings).find(o=>String(o.code||'').trim().toUpperCase()===wanted)||null;
@@ -1025,6 +1048,74 @@ app.delete('/api/admin/orders/:id', requireAdmin, async (req, res) => {
     if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid order.' });
     const result = await query('DELETE FROM digital_orders WHERE id = $1', [id]);
     if (result.rowCount === 0) return res.status(404).json({ error: 'Order not found.' });
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Contact admin: leave-a-message (homepage form + Ronaq Assistant).
+// Saved to admin Messages; the admin replies on the customer's phone/WhatsApp.
+app.post('/api/contact', async (req, res) => {
+  try {
+    const name = String(req.body.name || '').trim().slice(0, 80);
+    const phone = String(req.body.phone || '').trim().slice(0, 20);
+    const message = String(req.body.message || '').trim().slice(0, 1000);
+    if (!name || !message) {
+      return res.status(400).json({ error: 'Please enter your name and message.' });
+    }
+    await ensureContactTable();
+    await query(
+      'INSERT INTO contact_messages (name, phone, message, store) VALUES ($1, $2, $3, $4)',
+      [name, phone, message, 'digital']
+    );
+    res.json({ ok: true, message: 'Message received. The admin will reply on your phone/WhatsApp.' });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.get('/api/admin/messages', requireAdmin, async (req, res) => {
+  try {
+    await ensureContactTable();
+    const result = await query(
+      `SELECT id, name, phone, message, is_read, replied, created_at
+       FROM contact_messages WHERE store = $1 ORDER BY created_at DESC LIMIT 200`,
+      ['digital']
+    );
+    res.json({ messages: result.rows });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.put('/api/admin/messages/:id/read', requireAdmin, async (req, res) => {
+  try {
+    await ensureContactTable();
+    await query('UPDATE contact_messages SET is_read = TRUE WHERE id = $1 AND store = $2',
+      [parseInt(req.params.id, 10), 'digital']);
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.put('/api/admin/messages/:id/replied', requireAdmin, async (req, res) => {
+  try {
+    await ensureContactTable();
+    await query('UPDATE contact_messages SET replied = $2, is_read = TRUE WHERE id = $1 AND store = $3',
+      [parseInt(req.params.id, 10), req.body.replied !== false, 'digital']);
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.delete('/api/admin/messages/:id', requireAdmin, async (req, res) => {
+  try {
+    await ensureContactTable();
+    await query('DELETE FROM contact_messages WHERE id = $1 AND store = $2',
+      [parseInt(req.params.id, 10), 'digital']);
     res.json({ ok: true });
   } catch (err) {
     handleError(res, err);

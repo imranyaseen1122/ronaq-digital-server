@@ -100,6 +100,7 @@
       <button class="tab active" data-tab="orders">📦 Orders</button>
       <button class="tab" data-tab="services">✦ Services</button>
       <button class="tab" data-tab="settings">⚙️ Settings</button>
+      <button class="tab" data-tab="messages">✉️ Messages</button>
     </div>
 
     <div class="admin-card" id="tab-orders">
@@ -194,6 +195,17 @@
         <div class="form-error hidden" id="seedError"></div>
         <div class="form-ok hidden" id="seedOk"></div>
       </div>
+    </div>
+    <div class="admin-card hidden" id="tab-messages">
+      <h3>Contact Messages</h3>
+      <p style="font-size:14px;color:var(--muted)">Messages customers leave from the store Contact Admin form and the Ronaq Assistant. Reply on their WhatsApp, then mark replied.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>From</th><th>Phone</th><th>Message</th><th>Date</th><th></th></tr></thead>
+          <tbody id="messagesBody"></tbody>
+        </table>
+      </div>
+      <div class="empty hidden" id="messagesEmpty">No messages yet.</div>
     </div>
   </div>
 

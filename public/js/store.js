@@ -385,6 +385,38 @@
       });
   });
 
+  // ---- Contact admin: leave a message (saved to admin Messages) ----
+  var contactForm = document.getElementById('contactForm');
+  if (contactForm) {
+    contactForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var errEl = document.getElementById('contactError');
+      var okEl = document.getElementById('contactOk');
+      errEl.classList.add('hidden');
+      okEl.classList.add('hidden');
+      fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('contactName').value,
+          phone: document.getElementById('contactPhone').value,
+          message: document.getElementById('contactMessage').value,
+        }),
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (data.error) { errEl.textContent = data.error; errEl.classList.remove('hidden'); return; }
+          okEl.textContent = data.message || 'Message sent.';
+          okEl.classList.remove('hidden');
+          e.target.reset();
+        })
+        .catch(function () {
+          errEl.textContent = 'Could not send the message. Please try again.';
+          errEl.classList.remove('hidden');
+        });
+    });
+  }
+
   // ---- Track your order (order number + phone) ----
   var trackForm = document.getElementById('trackForm');
   if (trackForm) trackForm.addEventListener('submit', function (e) {
