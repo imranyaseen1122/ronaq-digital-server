@@ -374,6 +374,12 @@
   }
 
   bindImagePicker('sfImageBtn', 'sfImageFile', 'sfImage', 'sfImagePreview');
+  var removeBtn = document.getElementById('sfImageRemove');
+  if (removeBtn) removeBtn.addEventListener('click', function () {
+    document.getElementById('sfImage').value = '';
+    var prev = document.getElementById('sfImagePreview');
+    prev.removeAttribute('src'); prev.classList.add('hidden');
+  });
 
   function openServiceForm(title, s) {
     $('serviceFormTitle').textContent = title;

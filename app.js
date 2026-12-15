@@ -62,8 +62,8 @@ async function query(text, params) {
 // Middleware
 // ---------------------------------------------------------------------------
 
-app.use(express.json({ limit: '512kb' }));
-app.use(express.urlencoded({ extended: false, limit: '512kb' }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: false, limit: '2mb' }));
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -151,7 +151,86 @@ const DEFAULT_SETTINGS = {
   easypaisa_instructions: 'You will get the Easypaisa number on WhatsApp. Please contact us on WhatsApp after placing your order.',
   store_whatsapp: '+923372856143',
   store_city: 'Mailsi, District Vehari, Punjab',
+  store_name: 'Ronaq Digital',
+  tagline: 'VIDEO • DESIGN • SOCIAL MEDIA',
+  logo_image: '', banner_image: '', store_phone: '', contact_email: '',
+  footer_text: '', seo_title: '', seo_description: '',
+  social_facebook: '', social_instagram: '', social_tiktok: '', social_youtube: '',
+  announcement_on: 'no', announcement_text: '', maintenance_on: 'no',
+  maintenance_text: 'We are updating the store. Please come back soon.',
+  pay_cod: 'yes', pay_jazzcash: 'yes', pay_easypaisa: 'yes', order_note: '',
+  colors: '{"primary":"#2e1065","primary2":"#4c1d95","primary3":"#6d28d9","accent":"#ec4899","accent_dark":"#db2777","button":"#ec4899","background":"#f7f3ff","card":"#ffffff","text":"#241733","muted":"#6d6480","line":"#e9e2f7"}',
+  categories: '[{"slug":"video","label":"Video Editing"},{"slug":"design","label":"Design"},{"slug":"setup","label":"Account Setup"},{"slug":"social","label":"Social Media"},{"slug":"extra","label":"More Services"}]',
+  custom_settings: '[]',
 };
+
+const STORE_SETTING_KEYS = [
+  'store_name', 'tagline', 'logo_image', 'banner_image', 'store_phone', 'store_whatsapp',
+  'contact_email', 'store_city', 'footer_text', 'seo_title', 'seo_description',
+  'social_facebook', 'social_instagram', 'social_tiktok', 'social_youtube',
+  'announcement_on', 'announcement_text', 'maintenance_on', 'maintenance_text',
+  'pay_cod', 'pay_jazzcash', 'pay_easypaisa', 'jazzcash_instructions', 'easypaisa_instructions',
+  'order_note', 'colors', 'categories', 'custom_settings',
+];
+const SETTINGS_PREFIX = 'digital_';
+function logicalSettings(rows) {
+  const out = { ...DEFAULT_SETTINGS };
+  for (const row of rows) {
+    if (row.key.startsWith(SETTINGS_PREFIX)) out[row.key.slice(SETTINGS_PREFIX.length)] = row.value;
+    else if (!row.key.startsWith('deals_') && !row.key.startsWith('digital_') && !(row.key in out && out[row.key] !== DEFAULT_SETTINGS[row.key])) {
+      if (row.key in DEFAULT_SETTINGS || STORE_SETTING_KEYS.includes(row.key)) out[row.key] = row.value;
+    }
+  }
+  // Prefixed (per-store) values win over legacy shared keys.
+  for (const row of rows) {
+    if (row.key.startsWith(SETTINGS_PREFIX)) out[row.key.slice(SETTINGS_PREFIX.length)] = row.value;
+  }
+  return out;
+}
+function validateSetting(key, value) {
+  if (['logo_image', 'banner_image'].includes(key) && value.length > 450000) return 'Picture is too large. Choose a smaller photo.';
+  if (key === 'custom_settings' && value.length > 900000) return 'Custom settings are too large.';
+  if (!['logo_image', 'banner_image', 'custom_settings'].includes(key) && value.length > 5000) return 'Setting value is too long.';
+  if (key === 'colors') {
+    try {
+      const c = JSON.parse(value);
+      for (const v of Object.values(c)) if (!/^#[0-9a-fA-F]{6}$/.test(v)) return 'Colours must be valid colour codes.';
+    } catch (e) { return 'Colours must be valid JSON.'; }
+  }
+  if (['categories', 'custom_settings'].includes(key)) {
+    try { if (!Array.isArray(JSON.parse(value))) return key + ' must be a list.'; }
+    catch (e) { return key + ' must be valid JSON.'; }
+  }
+  if (/_on$/.test(key) || key.startsWith('pay_')) {
+    if (!['yes', 'no'].includes(value)) return 'On/off settings must be yes or no.';
+  }
+  if (key === 'contact_email' && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'Contact email is not valid.';
+  return null;
+}
+async function saveSettings(updates, editable) {
+  for (const key of editable) {
+    if (typeof updates[key] !== 'string') continue;
+    const value = updates[key];
+    const problem = validateSetting(key, value);
+    if (problem) return problem;
+    if (key === 'free_delivery_min' || key === 'delivery_charge') {
+      const n = parseInt(value, 10);
+      if (Number.isNaN(n) || n < 0) return 'Amount must be 0 or more.';
+    }
+    if (key === 'delivery_fees') {
+      try {
+        const parsed = JSON.parse(value);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('bad');
+      } catch (e) { return 'Delivery charges must be valid JSON, for example {"default": 200, "Lahore": 250}.'; }
+    }
+    await query(
+      'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
+      [SETTINGS_PREFIX + key, value]
+    );
+  }
+  clearSettingsCache();
+  return null;
+}
 
 let settingsCache = null;
 let settingsCacheAt = 0;
@@ -159,10 +238,10 @@ let settingsCacheAt = 0;
 async function getSettings() {
   const now = Date.now();
   if (settingsCache && now - settingsCacheAt < 60 * 1000) return settingsCache;
-  const merged = { ...DEFAULT_SETTINGS };
+  let merged = { ...DEFAULT_SETTINGS };
   try {
     const res = await query('SELECT key, value FROM settings', []);
-    for (const row of res.rows) merged[row.key] = row.value;
+    merged = logicalSettings(res.rows);
   } catch (err) {
     if (err.code !== 'DB_NOT_CONFIGURED') throw err;
   }
@@ -173,6 +252,14 @@ async function getSettings() {
 
 function clearSettingsCache() {
   settingsCache = null;
+}
+async function currentCategories() {
+  try {
+    const settings = await getSettings();
+    const parsed = JSON.parse(settings.categories || '[]');
+    if (Array.isArray(parsed) && parsed.length) return parsed;
+  } catch (e) {}
+  return SERVICE_CATEGORIES;
 }
 
 function publicService(row) {
@@ -322,7 +409,7 @@ app.get('/api/services', async (req, res) => {
     const search = String(req.query.q || '').trim();
     const clauses = ['active = TRUE'];
     const params = [];
-    if (category && SERVICE_CATEGORY_SLUGS.includes(category)) {
+    if (category) {
       params.push(category);
       clauses.push('category = $' + params.length);
     }
@@ -335,7 +422,7 @@ app.get('/api/services', async (req, res) => {
         clauses.join(' AND ') + ' ORDER BY id ASC',
       params
     );
-    res.json({ services: result.rows.map(publicService), categories: SERVICE_CATEGORIES });
+    res.json({ services: result.rows.map(publicService), categories: await currentCategories() });
   } catch (err) {
     handleError(res, err);
   }
@@ -359,15 +446,15 @@ app.get('/api/services/:id', async (req, res) => {
 
 // Only safe, public settings are exposed here. The contact email is never sent.
 app.get('/api/public-settings', async (req, res) => {
-  setPublicCache(res);
   try {
     const settings = await getSettings();
-    res.json({
-      jazzcash_instructions: settings.jazzcash_instructions,
-      easypaisa_instructions: settings.easypaisa_instructions,
-      store_whatsapp: settings.store_whatsapp,
-      store_city: settings.store_city,
-    });
+    const out = {};
+    for (const key of STORE_SETTING_KEYS) {
+      if (key === 'contact_email' || key === 'custom_settings') continue;
+      out[key] = settings[key];
+    }
+    res.set('Cache-Control', 'public, max-age=30');
+    res.json(out);
   } catch (err) {
     handleError(res, err);
   }
@@ -414,6 +501,10 @@ app.post('/api/orders', async (req, res) => {
     if (!DIGITAL_PAYMENT_METHODS.includes(paymentMethod)) {
       return res.status(400).json({ error: 'Please choose a payment method (JazzCash or Easypaisa).' });
     }
+    const orderSettings = await getSettings();
+    if (orderSettings.maintenance_on === 'yes') return res.status(503).json({ error: orderSettings.maintenance_text || 'Store is under maintenance.' });
+    const payKey = paymentMethod === 'JazzCash' ? 'pay_jazzcash' : 'pay_easypaisa';
+    if (orderSettings[payKey] === 'no') return res.status(400).json({ error: paymentMethod + ' is not available right now. Please choose another payment method.' });
     const svc = await query('SELECT id, name FROM services WHERE id = $1 AND active = TRUE', [serviceId]);
     if (svc.rows.length === 0) return res.status(400).json({ error: 'That service is no longer available.' });
     let orderNumber = '';
@@ -701,7 +792,7 @@ app.get('/api/admin/services', requireAdmin, async (req, res) => {
       'SELECT id, name, urdu, category, icon, image, includes, best, whatsapp_enabled, stock, active, created_at FROM services ORDER BY id ASC',
       []
     );
-    res.json({ services: result.rows, categories: SERVICE_CATEGORIES });
+    res.json({ services: result.rows, categories: await currentCategories() });
   } catch (err) {
     handleError(res, err);
   }
@@ -729,7 +820,7 @@ function validateServiceInput(body) {
   const stock = body.stock === undefined || body.stock === '' ? 5 : parseInt(body.stock, 10);
   if (Number.isNaN(stock) || stock < 0) return { error: 'Stock must be 0 or more.' };
   if (!name) return { error: 'Service name is required.' };
-  if (!SERVICE_CATEGORY_SLUGS.includes(category)) return { error: 'Please choose a valid category.' };
+  if (!category || category.length > 60) return { error: 'Please choose a valid category.' };
   return { name, urdu, category, icon, image, includes, best, active, stock, whatsapp_enabled: whatsappEnabled };
 }
 
@@ -858,7 +949,7 @@ app.delete('/api/admin/orders/:id', requireAdmin, async (req, res) => {
 // Admin API: settings
 // ---------------------------------------------------------------------------
 
-const EDITABLE_SETTINGS = ['jazzcash_instructions', 'easypaisa_instructions'];
+const EDITABLE_SETTINGS = [...STORE_SETTING_KEYS];
 
 app.get('/api/admin/settings', requireAdmin, async (req, res) => {
   try {
@@ -873,16 +964,8 @@ app.get('/api/admin/settings', requireAdmin, async (req, res) => {
 
 app.put('/api/admin/settings', requireAdmin, async (req, res) => {
   try {
-    const updates = req.body.settings || {};
-    for (const key of EDITABLE_SETTINGS) {
-      if (typeof updates[key] !== 'string') continue;
-      const value = updates[key].slice(0, 2000);
-      await query(
-        'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
-        [key, value]
-      );
-    }
-    clearSettingsCache();
+    const problem = await saveSettings(req.body.settings || {}, EDITABLE_SETTINGS);
+    if (problem) return res.status(400).json({ error: problem });
     res.json({ ok: true });
   } catch (err) {
     handleError(res, err);
