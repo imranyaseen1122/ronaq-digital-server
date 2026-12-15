@@ -62,7 +62,7 @@ async function query(text, params) {
 // Middleware
 // ---------------------------------------------------------------------------
 
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '4mb' }));
 app.use(express.urlencoded({ extended: false, limit: '2mb' }));
 
 app.use((req, res, next) => {
@@ -161,7 +161,7 @@ const DEFAULT_SETTINGS = {
   pay_cod: 'yes', pay_jazzcash: 'yes', pay_easypaisa: 'yes', order_note: '',
   colors: '{"primary":"#2e1065","primary2":"#4c1d95","primary3":"#6d28d9","accent":"#ec4899","accent_dark":"#db2777","button":"#ec4899","background":"#f7f3ff","card":"#ffffff","text":"#241733","muted":"#6d6480","line":"#e9e2f7"}',
   categories: '[{"slug":"video","label":"Video Editing"},{"slug":"design","label":"Design"},{"slug":"setup","label":"Account Setup"},{"slug":"social","label":"Social Media"},{"slug":"extra","label":"More Services"}]',
-  custom_settings: '[]',
+  custom_settings: '[]', offers: '[]',
 };
 
 const STORE_SETTING_KEYS = [
@@ -170,7 +170,7 @@ const STORE_SETTING_KEYS = [
   'social_facebook', 'social_instagram', 'social_tiktok', 'social_youtube',
   'announcement_on', 'announcement_text', 'maintenance_on', 'maintenance_text',
   'pay_cod', 'pay_jazzcash', 'pay_easypaisa', 'jazzcash_instructions', 'easypaisa_instructions',
-  'order_note', 'colors', 'categories', 'custom_settings',
+  'order_note', 'colors', 'categories', 'custom_settings', 'offers',
 ];
 const SETTINGS_PREFIX = 'digital_';
 function logicalSettings(rows) {
@@ -190,16 +190,30 @@ function logicalSettings(rows) {
 function validateSetting(key, value) {
   if (['logo_image', 'banner_image'].includes(key) && value.length > 450000) return 'Picture is too large. Choose a smaller photo.';
   if (key === 'custom_settings' && value.length > 900000) return 'Custom settings are too large.';
-  if (!['logo_image', 'banner_image', 'custom_settings'].includes(key) && value.length > 5000) return 'Setting value is too long.';
+  if (key === 'offers' && value.length > 3500000) return 'Offers are too large. Use smaller pictures.';
+  if (!['logo_image', 'banner_image', 'custom_settings', 'offers'].includes(key) && value.length > 5000) return 'Setting value is too long.';
   if (key === 'colors') {
     try {
       const c = JSON.parse(value);
       for (const v of Object.values(c)) if (!/^#[0-9a-fA-F]{6}$/.test(v)) return 'Colours must be valid colour codes.';
     } catch (e) { return 'Colours must be valid JSON.'; }
   }
-  if (['categories', 'custom_settings'].includes(key)) {
+  if (['categories', 'custom_settings', 'offers'].includes(key)) {
     try { if (!Array.isArray(JSON.parse(value))) return key + ' must be a list.'; }
     catch (e) { return key + ' must be valid JSON.'; }
+  }
+  if (key === 'offers') {
+    let arr; try { arr = JSON.parse(value); } catch (e) { return 'Offers must be valid JSON.'; }
+    if (!Array.isArray(arr) || arr.length > 50) return 'Offers must be a list of at most 50 offers.';
+    for (const o of arr) {
+      if (!o || !String(o.title || '').trim()) return 'Every offer needs a title.';
+      if (!['percent','fixed','free_delivery','custom'].includes(o.discount_type)) return 'Offer discount type is not valid.';
+      const v = Number(o.value) || 0;
+      if (o.discount_type === 'percent' && (v < 1 || v > 100)) return 'Percent offer must be 1 to 100.';
+      if (o.discount_type === 'fixed' && v < 1) return 'Fixed offer amount must be 1 or more.';
+      if (o.code && !/^[A-Za-z0-9_-]{3,30}$/.test(String(o.code).trim())) return 'Offer code must be 3-30 letters/numbers.';
+      if (o.start_date && o.end_date && o.end_date < o.start_date) return 'Offer end date must be after start date.';
+    }
   }
   if (/_on$/.test(key) || key.startsWith('pay_')) {
     if (!['yes', 'no'].includes(value)) return 'On/off settings must be yes or no.';
@@ -252,6 +266,26 @@ async function getSettings() {
 
 function clearSettingsCache() {
   settingsCache = null;
+}
+
+// --- Offers (DB-backed via namespaced settings key, e.g. deals_offers) ---
+function parseOffers(settings){
+  try{const a=JSON.parse((settings&&settings.offers)||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}
+}
+function offerWindow(o,now){
+  if(!o||o.active===false||o.active==='no')return 'inactive';
+  if(o.start_date&&new Date(o.start_date+'T00:00:00')>now)return 'not_started';
+  if(o.end_date&&new Date(o.end_date+'T23:59:59')<now)return 'expired';
+  return 'live';
+}
+function publicOffer(o){
+  return {id:o.id||'',title:o.title||'',description:o.description||'',discount_type:o.discount_type||'custom',
+    value:Number(o.value)||0,code:o.code||'',image:o.image||'',video:o.video||'',start_date:o.start_date||'',end_date:o.end_date||'',
+    category:o.category||'all'};
+}
+function findOfferByCode(settings,code){
+  const wanted=String(code||'').trim().toUpperCase(); if(!wanted)return null;
+  return parseOffers(settings).find(o=>String(o.code||'').trim().toUpperCase()===wanted)||null;
 }
 async function currentCategories() {
   try {
@@ -450,7 +484,7 @@ app.get('/api/public-settings', async (req, res) => {
     const settings = await getSettings();
     const out = {};
     for (const key of STORE_SETTING_KEYS) {
-      if (key === 'contact_email' || key === 'custom_settings') continue;
+      if (key === 'contact_email' || key === 'custom_settings' || key === 'offers') continue;
       out[key] = settings[key];
     }
     res.set('Cache-Control', 'public, max-age=30');
@@ -458,6 +492,16 @@ app.get('/api/public-settings', async (req, res) => {
   } catch (err) {
     handleError(res, err);
   }
+});
+
+app.get('/api/offers', async (req, res) => {
+  try {
+    const settings = await getSettings();
+    const now = new Date();
+    const offers = parseOffers(settings).filter(o => offerWindow(o, now) === 'live').map(publicOffer);
+    res.set('Cache-Control', 'public, max-age=30');
+    res.json({ offers });
+  } catch (err) { handleError(res, err); }
 });
 
 // ---------------------------------------------------------------------------
@@ -495,6 +539,7 @@ app.post('/api/orders', async (req, res) => {
     const serviceId = parseInt(req.body.service_id, 10);
     const details = String(req.body.details || '').trim().slice(0, 1000);
     const paymentMethod = String(req.body.payment_method || '');
+    const couponCode = String(req.body.coupon || req.body.offer_code || '').trim();
     if (!name) return res.status(400).json({ error: 'Please enter your name.' });
     if (!phone) return res.status(400).json({ error: 'Please enter a valid Pakistani mobile number (03XXXXXXXXX).' });
     if (Number.isNaN(serviceId)) return res.status(400).json({ error: 'Please choose a service.' });
@@ -505,8 +550,26 @@ app.post('/api/orders', async (req, res) => {
     if (orderSettings.maintenance_on === 'yes') return res.status(503).json({ error: orderSettings.maintenance_text || 'Store is under maintenance.' });
     const payKey = paymentMethod === 'JazzCash' ? 'pay_jazzcash' : 'pay_easypaisa';
     if (orderSettings[payKey] === 'no') return res.status(400).json({ error: paymentMethod + ' is not available right now. Please choose another payment method.' });
-    const svc = await query('SELECT id, name FROM services WHERE id = $1 AND active = TRUE', [serviceId]);
+    const svc = await query('SELECT id, name, category FROM services WHERE id = $1 AND active = TRUE', [serviceId]);
     if (svc.rows.length === 0) return res.status(400).json({ error: 'That service is no longer available.' });
+    let orderDetails = details;
+    let offerTitle = '';
+    if (couponCode) {
+      const offer = findOfferByCode(orderSettings, couponCode);
+      if (!offer) return res.status(400).json({ error: 'Offer code not found.' });
+      const win = offerWindow(offer, new Date());
+      if (win === 'inactive') return res.status(400).json({ error: 'This offer is no longer active.' });
+      if (win === 'not_started') return res.status(400).json({ error: 'This offer has not started yet.' });
+      if (win === 'expired') return res.status(400).json({ error: 'This offer has expired.' });
+      if (offer.category && offer.category !== 'all' && offer.category !== svc.rows[0].category) {
+        return res.status(400).json({ error: 'This offer is not for this service category.' });
+      }
+      offerTitle = offer.title || '';
+      const label = offer.discount_type === 'percent' ? (offer.value + '% off')
+        : offer.discount_type === 'fixed' ? ('Rs ' + offer.value + ' off')
+        : offer.discount_type === 'free_delivery' ? 'Free delivery' : (offer.description || '');
+      orderDetails = (details + (details ? ' | ' : '') + 'Offer: ' + offer.code + ' (' + offerTitle + (label ? ' - ' + label : '') + ')').slice(0, 1000);
+    }
     let orderNumber = '';
     let created = null;
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -515,7 +578,7 @@ app.post('/api/orders', async (req, res) => {
         created = await query(
           `INSERT INTO digital_orders (order_number, service_id, service_name, customer_name, phone, details, payment_method, payment_status, status)
            VALUES ($1, $2, $3, $4, $5, $6, $7, 'Unpaid', 'Pending') RETURNING id, order_number`,
-          [orderNumber, serviceId, svc.rows[0].name, name, phone, details, paymentMethod]
+          [orderNumber, serviceId, svc.rows[0].name, name, phone, orderDetails, paymentMethod]
         );
         break;
       } catch (err) {
@@ -527,6 +590,7 @@ app.post('/api/orders', async (req, res) => {
       ok: true,
       order_number: orderNumber,
       payment_method: paymentMethod,
+      offer_title: offerTitle,
       message: 'Your order has been saved. Price and advance payment will be confirmed on WhatsApp.',
     });
   } catch (err) {

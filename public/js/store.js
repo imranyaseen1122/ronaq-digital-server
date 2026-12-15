@@ -343,6 +343,7 @@
       name: document.getElementById('orderName').value.trim(),
       phone: document.getElementById('orderPhone').value.trim(),
       details: document.getElementById('orderDetails').value.trim(),
+      coupon: (document.getElementById('orderCoupon')||{}).value ? document.getElementById('orderCoupon').value.trim() : '',
       payment_method: pay ? pay.value : '',
     };
     fetch('/api/orders', {
