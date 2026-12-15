@@ -172,7 +172,7 @@
         return '<li>' + escapeHtml(it) + '</li>';
       }).join('');
       card.innerHTML =
-        (s.image ? '<img class="svc-img" src="' + escapeHtml(s.image) + '" alt="' + escapeHtml(s.name) + '">' : '') +
+        (s.video ? videoHtml(s.video, s.image, 'svc-img') : (s.image ? '<img class="svc-img" src="' + escapeHtml(s.image) + '" alt="' + escapeHtml(s.name) + '">' : '')) +
         '<div class="svc-icon">' + escapeHtml(s.icon || '✦') + '</div>' +
         '<div class="svc-cat">' + escapeHtml(categoryLabel(s.category)) + '</div>' +
         '<div class="svc-name">' + escapeHtml(s.name) + '</div>' +
@@ -196,6 +196,15 @@
     });
   }
 
+
+  function videoHtml(video, image, cls) {
+    var v = String(video || '').trim(); if (!v) return '';
+    var m = v.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+    if (m) return '<div class="' + cls + '" style="aspect-ratio:16/9;background:#000"><iframe src="https://www.youtube.com/embed/' + m[1] + '?autoplay=1&mute=1&loop=1&playlist=' + m[1] + '" style="width:100%;height:100%;border:0" allow="autoplay; encrypted-media" allowfullscreen loading="lazy"></iframe></div>';
+    if (/^data:video\//.test(v) || /\.(mp4|webm|mov)(\?|$)/i.test(v))
+      return '<video class="' + cls + '" src="' + escapeHtml(v) + '" ' + (image ? 'poster="' + escapeHtml(image) + '" ' : '') + 'muted loop playsinline preload="metadata" onmouseover="this.play()" onmouseout="this.pause()" onclick="this.paused?this.play():this.pause()" style="width:100%;aspect-ratio:16/9;object-fit:cover;background:#000;display:block"></video>';
+    return '<div style="padding:8px"><a class="btn btn-ghost btn-small" href="' + escapeHtml(v) + '" target="_blank" rel="noopener">▶ Watch video</a></div>';
+  }
   function stockLabel(s) {
     if (s.stock === undefined || s.stock === null) return '';
     if (s.stock <= 0) return '<div class="card-stock out">Out of stock</div>';

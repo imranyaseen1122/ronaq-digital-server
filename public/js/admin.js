@@ -390,6 +390,7 @@
     $('sfIcon').value = s ? (s.icon || '') : '';
     $('sfImage').value = s ? (s.image || '') : '';
     showImagePreview('sfImage', 'sfImagePreview');
+    if (window.setItemVideo) window.setItemVideo(s ? (s.video || '') : '');
     $('sfIncludes').value = s && Array.isArray(s.includes) ? s.includes.join('\n') : '';
     $('sfBest').value = s ? (s.best || '') : '';
     $('sfStock').value = s && s.stock !== undefined && s.stock !== null ? s.stock : 5;
@@ -417,6 +418,7 @@
       category: $('sfCategory').value,
       icon: $('sfIcon').value,
       image: $('sfImage').value,
+      video: window.getItemVideo ? window.getItemVideo() : '',
       includes: $('sfIncludes').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean),
       best: $('sfBest').value,
       stock: $('sfStock').value,

@@ -161,7 +161,7 @@ const DEFAULT_SETTINGS = {
   pay_cod: 'yes', pay_jazzcash: 'yes', pay_easypaisa: 'yes', order_note: '',
   colors: '{"primary":"#2e1065","primary2":"#4c1d95","primary3":"#6d28d9","accent":"#ec4899","accent_dark":"#db2777","button":"#ec4899","background":"#f7f3ff","card":"#ffffff","text":"#241733","muted":"#6d6480","line":"#e9e2f7"}',
   categories: '[{"slug":"video","label":"Video Editing"},{"slug":"design","label":"Design"},{"slug":"setup","label":"Account Setup"},{"slug":"social","label":"Social Media"},{"slug":"extra","label":"More Services"}]',
-  custom_settings: '[]', offers: '[]',
+  custom_settings: '[]', offers: '[]', logo_video: '', banner_video: '', item_videos: '{}', category_videos: '{}', review_videos: '{}',
 };
 
 const STORE_SETTING_KEYS = [
@@ -170,7 +170,7 @@ const STORE_SETTING_KEYS = [
   'social_facebook', 'social_instagram', 'social_tiktok', 'social_youtube',
   'announcement_on', 'announcement_text', 'maintenance_on', 'maintenance_text',
   'pay_cod', 'pay_jazzcash', 'pay_easypaisa', 'jazzcash_instructions', 'easypaisa_instructions',
-  'order_note', 'colors', 'categories', 'custom_settings', 'offers',
+  'order_note', 'colors', 'categories', 'custom_settings', 'offers', 'logo_video', 'banner_video', 'item_videos', 'category_videos', 'review_videos',
 ];
 const SETTINGS_PREFIX = 'digital_';
 function logicalSettings(rows) {
@@ -191,7 +191,7 @@ function validateSetting(key, value) {
   if (['logo_image', 'banner_image'].includes(key) && value.length > 450000) return 'Picture is too large. Choose a smaller photo.';
   if (key === 'custom_settings' && value.length > 900000) return 'Custom settings are too large.';
   if (key === 'offers' && value.length > 3500000) return 'Offers are too large. Use smaller pictures.';
-  if (!['logo_image', 'banner_image', 'custom_settings', 'offers'].includes(key) && value.length > 5000) return 'Setting value is too long.';
+  if (!['logo_image', 'banner_image', 'custom_settings', 'offers', 'logo_video', 'banner_video', 'item_videos', 'category_videos', 'review_videos'].includes(key) && value.length > 5000) return 'Setting value is too long.';
   if (key === 'colors') {
     try {
       const c = JSON.parse(value);
@@ -214,6 +214,12 @@ function validateSetting(key, value) {
       if (o.code && !/^[A-Za-z0-9_-]{3,30}$/.test(String(o.code).trim())) return 'Offer code must be 3-30 letters/numbers.';
       if (o.start_date && o.end_date && o.end_date < o.start_date) return 'Offer end date must be after start date.';
     }
+  }
+  if (['logo_video','banner_video'].includes(key) && value.length > 1800000) return 'Video is too large. Paste a YouTube/TikTok link instead.';
+  if (['item_videos','category_videos','review_videos'].includes(key)) {
+    if (value.length > 3500000) return 'Videos are too large. Use video links for big videos.';
+    try { const o = JSON.parse(value); if (!o || typeof o !== 'object' || Array.isArray(o)) return key + ' must be a map.'; }
+    catch (e) { return key + ' must be valid JSON.'; }
   }
   if (/_on$/.test(key) || key.startsWith('pay_')) {
     if (!['yes', 'no'].includes(value)) return 'On/off settings must be yes or no.';
@@ -283,6 +289,17 @@ function publicOffer(o){
     value:Number(o.value)||0,code:o.code||'',image:o.image||'',video:o.video||'',start_date:o.start_date||'',end_date:o.end_date||'',
     category:o.category||'all'};
 }
+
+function parseVideoMap(settings,key){
+  try{const o=JSON.parse((settings&&settings[key])||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{};}catch(e){return{};}
+}
+async function saveVideoMapEntry(key,id,video){
+  const settings=await getSettings(); const map=parseVideoMap(settings,key);
+  const v=String(video||'').trim().slice(0,1800000);
+  if(v)map[String(id)]=v; else delete map[String(id)];
+  const problem=await saveSettings({[key]:JSON.stringify(map)},[key]);
+  if(problem)throw new Error(problem);
+}
 function findOfferByCode(settings,code){
   const wanted=String(code||'').trim().toUpperCase(); if(!wanted)return null;
   return parseOffers(settings).find(o=>String(o.code||'').trim().toUpperCase()===wanted)||null;
@@ -296,7 +313,7 @@ async function currentCategories() {
   return SERVICE_CATEGORIES;
 }
 
-function publicService(row) {
+function publicService(row, videos) {
   return {
     id: row.id,
     name: row.name,
@@ -304,6 +321,7 @@ function publicService(row) {
     category: row.category,
     icon: row.icon,
     image: row.image || '',
+    video: (videos && videos[String(row.id)]) || '',
     includes: Array.isArray(row.includes) ? row.includes : [],
     best: row.best,
     // The public store only shows a WhatsApp order button for this service
@@ -456,7 +474,8 @@ app.get('/api/services', async (req, res) => {
         clauses.join(' AND ') + ' ORDER BY id ASC',
       params
     );
-    res.json({ services: result.rows.map(publicService), categories: await currentCategories() });
+    const vids = parseVideoMap(await getSettings(), 'item_videos');
+    res.json({ services: result.rows.map((r) => publicService(r, vids)), categories: await currentCategories() });
   } catch (err) {
     handleError(res, err);
   }
@@ -856,7 +875,8 @@ app.get('/api/admin/services', requireAdmin, async (req, res) => {
       'SELECT id, name, urdu, category, icon, image, includes, best, whatsapp_enabled, stock, active, created_at FROM services ORDER BY id ASC',
       []
     );
-    res.json({ services: result.rows, categories: await currentCategories() });
+    const vids = parseVideoMap(await getSettings(), 'item_videos');
+    res.json({ services: result.rows.map((r) => ({ ...r, video: vids[String(r.id)] || '' })), categories: await currentCategories() });
   } catch (err) {
     handleError(res, err);
   }
@@ -896,6 +916,7 @@ app.post('/api/admin/services', requireAdmin, async (req, res) => {
       'INSERT INTO services (name, urdu, category, icon, image, includes, best, whatsapp_enabled, stock, active) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id',
       [input.name, input.urdu, input.category, input.icon, input.image, input.includes, input.best, input.whatsapp_enabled, input.stock, input.active]
     );
+    if (typeof req.body.video === 'string') await saveVideoMapEntry('item_videos', result.rows[0].id, req.body.video);
     res.json({ ok: true, id: result.rows[0].id });
   } catch (err) {
     handleError(res, err);
@@ -913,6 +934,7 @@ app.put('/api/admin/services/:id', requireAdmin, async (req, res) => {
       [id, input.name, input.urdu, input.category, input.icon, input.image, input.includes, input.best, input.whatsapp_enabled, input.stock, input.active]
     );
     if (result.rowCount === 0) return res.status(404).json({ error: 'Service not found.' });
+    if (typeof req.body.video === 'string') await saveVideoMapEntry('item_videos', id, req.body.video);
     res.json({ ok: true });
   } catch (err) {
     handleError(res, err);
