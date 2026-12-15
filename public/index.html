@@ -40,6 +40,7 @@
       <a href="/#stores">Our Two Stores</a>
       <a href="/#contact">Contact</a>
       <a class="cart-link" href="#" id="myListLink">🧾 My List<span class="cart-count" id="listCount">0</span></a>
+      <span data-google-signin="header"></span>
     </nav>
   </div>
 </header>
@@ -225,6 +226,7 @@
     <h2>📝 Order Service</h2>
     <p><strong id="orderServiceName"></strong></p>
     <p style="font-size:13px;color:var(--muted)">Price is confirmed on WhatsApp. Advance payment — JazzCash / Easypaisa (50% advance, 50% on delivery).</p>
+    <div data-google-signin="order"></div>
     <form id="orderForm">
       <label for="orderName">Your name</label>
       <input id="orderName" required>
@@ -252,6 +254,7 @@
 <script>window.RONAQ_ASSISTANT = { kind: 'digital' };</script>
 <script src="/js/assistant.js" defer></script>
 <script src="/js/store-settings.js"></script>
+<script src="/js/google-auth.js" defer></script>
 <script src="/js/offers.js"></script>
 </body>
 </html>

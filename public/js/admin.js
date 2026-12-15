@@ -149,7 +149,7 @@
     tab.addEventListener('click', function () {
       document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
       tab.classList.add('active');
-      ['orders', 'services', 'settings', 'messages'].forEach(function (name) {
+      ['orders', 'services', 'settings', 'messages', 'users'].forEach(function (name) {
         var pane = $('tab-' + name);
         if (pane) pane.classList.toggle('hidden', name !== tab.dataset.tab);
       });
