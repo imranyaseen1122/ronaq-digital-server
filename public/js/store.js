@@ -351,6 +351,7 @@
       service_id: orderServiceId,
       name: document.getElementById('orderName').value.trim(),
       phone: document.getElementById('orderPhone').value.trim(),
+      email: (document.getElementById('orderEmail')||{}).value ? document.getElementById('orderEmail').value.trim() : '',
       details: document.getElementById('orderDetails').value.trim(),
       coupon: (document.getElementById('orderCoupon')||{}).value ? document.getElementById('orderCoupon').value.trim() : '',
       payment_method: pay ? pay.value : '',
